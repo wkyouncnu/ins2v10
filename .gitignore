@@ -1,0 +1,20 @@
+# 이 저장소에는 7_ins2v9_verify 와 8_ins2v10_experiment 만 올린다 / only folders 7 and 8 are published
+/*
+!/.gitignore
+!/README.md
+!/README_KO.md
+!/7_ins2v9_verify/
+!/8_ins2v10_experiment/
+
+# 원본 (링크로 받음) · CAD · 작업 원장 / original (clone from its repo), CAD, work ledger
+/7_ins2v9_verify/ins2v9_original/
+/7_ins2v9_verify/4_CAD/
+/7_ins2v9_verify/TASKS.md
+
+# MATLAB 생성물 / MATLAB build output
+slprj/
+*.slxc
+*.autosave
+*.asv
+*.mat
+logs/
