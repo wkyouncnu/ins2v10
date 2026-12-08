@@ -633,14 +633,10 @@ function finish_model(m, here)
     tap_root(m, 'RobotPlant', 1, 'q_true');
     tap_root(m, 'RobotPlant', 2, 'V_true');
     tap_root(m, 'StagePlant', 1, 'stage_pos');
-    %  선을 모두 직선으로: Logging 은 빗 모양, 나머지는 층 배치 + 곧지 않은 연결은 포트 옆 Goto/From
-    %  Every line straight: Logging as a comb, the rest layered with non-straight links as Goto/From beside the ports
+    %  읽기 쉬운 배치: 태그는 되먹임·먼 연결에만, 나머지는 선. 선은 블록 위를 지나지 않는다
+    %  Readable layout: tags only for feedback and far links, everything else a line; no line over a block
     ctl = [m '/Controller'];
-    tidy_logging([ctl '/Logging']);  straighten_tags([ctl '/Logging'], false);
-    for s = {'ROS_IO','ZK_Input_PF','Guards','Mission_Chart','Line_Tracking','Turn_Control','Speed_Loop','PWM_Out','XY_PenCtrl'}
-        straighten_tags([ctl '/' s{1}]);
-    end
-    straighten_tags(m, false, false);
+    tidy_all(m, ctl, {'RobotPlant','Sensors','StagePlant','PenTrace'}, contains(m, '10'));   % cards: v10 only
     for l = find_system(m, 'SearchDepth', 1, 'FindAll', 'on', 'Type', 'line')'   % 태그와 같은 선 이름은 지운다 / drop names that repeat the tag
         d = get_param(l, 'DstBlockHandle');
         if numel(d) == 1 && d > 0 && strcmp(get_param(d, 'BlockType'), 'Goto'), set_param(l, 'Name', ''); end
@@ -657,6 +653,8 @@ function finish_model(m, here)
         fprintf('  %s check_lines 지적 %d, 꺾임2회 %d\n', m, n, n2);
     catch e, warning('check_lines: %s', e.message); end
     try, check_tags(m, true); catch e, warning('check_tags: %s', e.message); end
+    fprintf('  %s 블록 위를 지나는 선 %d, From %d\n', m, check_cross(m), ...
+            numel(find_system(m, 'LookUnderMasks', 'all', 'BlockType', 'From')));
     try
         export_diagram(m, fullfile(here,'img'));
         for s = {'Controller','RobotPlant','StagePlant','Sensors','Controller/ROS_IO','Controller/ZK_Input_PF', ...

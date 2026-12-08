@@ -18,3 +18,7 @@ slprj/
 *.asv
 *.mat
 logs/
+
+# draft notes and the deck in progress / 초안·작성 중 발표자료
+/7_ins2v9_verify/3_algorithms/ALGORITHMS_draft.md
+/7_ins2v9_verify/3_algorithms/ppt/
