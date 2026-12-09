@@ -1,15 +1,15 @@
-# 이 저장소에는 7_ins2v9_verify 와 8_ins2v10_experiment 만 올린다 / only folders 7 and 8 are published
+# only folders 7 and 8 are published
 /*
 !/.gitignore
 !/README.md
 !/README_KO.md
-!/7_ins2v9_verify/
-!/8_ins2v10_experiment/
+!/7_simulation/
+!/8_experiment/
 
 # 원본 (링크로 받음) · CAD · 작업 원장 / original (clone from its repo), CAD, work ledger
-/7_ins2v9_verify/ins2v9_original/
-/7_ins2v9_verify/4_CAD/
-/7_ins2v9_verify/TASKS.md
+/7_simulation/ins2v9_original/
+/7_simulation/4_CAD/
+/7_simulation/TASKS.md
 
 # MATLAB 생성물 / MATLAB build output
 slprj/
@@ -19,6 +19,10 @@ slprj/
 *.mat
 logs/
 
-# draft notes and the deck in progress / 초안·작성 중 발표자료
-/7_ins2v9_verify/3_algorithms/ALGORITHMS_draft.md
-/7_ins2v9_verify/3_algorithms/ppt/
+# draft notes, equation caches and QA renders
+/7_simulation/algorithms/ALGORITHMS_draft.md
+/7_simulation/algorithms/ppt/eq/
+/7_simulation/algorithms/ppt/eq_mt/
+/7_simulation/algorithms/ppt/_qa/
+/7_simulation/algorithms/ppt/_qa_eq/
+/7_simulation/algorithms/ppt/*_latex.pptx

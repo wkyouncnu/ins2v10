@@ -1,20 +1,20 @@
-# INS2v9 verification and INS2v10 improvement (AVT-3C wall robot + Zaber XY stage pen)
+# v9 verification and v10 improvement (AVT-3C wall robot + Zaber XY stage pen)
 
 - Author: Prof. 윤원근, Dept. of Autonomous Vehicle Systems Engineering, Chungnam National University
 - 한국어: [README_KO.md](README_KO.md)
 
-![Original vs improved](7_ins2v9_verify/2_improved_sim/img/INS10_vs_INS9.png)
+![Original vs improved](7_simulation/improved/img/v10_vs_v9.png)
 
-*Figure 1. Original INS2v9 (grey) vs improved INS2v10 (navy) on the same dynamics model*
+*Figure 1. Original v9 (grey) vs improved v10 (navy) on the same dynamics model*
 
 ## Folders
 
 | Folder | Meaning | Document |
 |---|---|---|
-| `7_ins2v9_verify/1_simulation/` | Closed-loop simulation: the original INS2v9 controller, unchanged, connected to the AVT-3C dynamics, Zaber stage and sensor models. Root causes of the experiment symptoms | [7_ins2v9_verify/README.md](7_ins2v9_verify/README.md) |
-| `7_ins2v9_verify/2_improved_sim/` | Improved INS2v10 controller + the same dynamics. Performance compared with the original | same document, chapter 9 |
-| `7_ins2v9_verify/_tools/` | Model check and figure tools | — |
-| `8_ins2v10_experiment/` | INS2v10 for real runs (ROS 2, no dynamics). Drop-in replacement for the existing experiment folder | [8_ins2v10_experiment/README.md](8_ins2v10_experiment/README.md) |
+| `7_simulation/baseline/` | Closed-loop simulation: the original v9 controller, unchanged, connected to the AVT-3C dynamics, Zaber stage and sensor models. Root causes of the experiment symptoms | [7_simulation/README.md](7_simulation/README.md) |
+| `7_simulation/improved/` | Improved v10 controller + the same dynamics. Performance compared with the original | same document, chapter 9 |
+| `7_simulation/tools/` | Model check and figure tools | — |
+| `8_experiment/` | v10 for real runs (ROS 2, no dynamics). Drop-in replacement for the existing experiment folder | [8_experiment/README.md](8_experiment/README.md) |
 
 ## Improvements
 
@@ -28,12 +28,12 @@
 
 ## Getting the original
 
-The original INS2v9 is not included in this repository. The model build scripts read it, so clone it here:
+The original v9 is not included in this repository. The model build scripts read it, so clone it here:
 
 ```bash
-git clone https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink 7_ins2v9_verify/ins2v9_original
-cd 7_ins2v9_verify/ins2v9_original && git checkout d57978b
+git clone https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink 7_simulation/ins2v9_original
+cd 7_simulation/ins2v9_original && git checkout d57978b
 ```
 
-- Re-recording the video (`INS9_record_live`) needs the robot STL (`7_ins2v9_verify/4_CAD/AVT-3C.stl`), which is not in the repository
+- Re-recording the video (`sim_record`) needs the robot STL (`7_simulation/4_CAD/AVT-3C.stl`), which is not in the repository
 - Requirements: MATLAB R2024b, Simulink, Stateflow, ROS Toolbox
