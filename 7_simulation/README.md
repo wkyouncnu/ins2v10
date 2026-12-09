@@ -383,6 +383,12 @@ Ordered by evidence confirmed in experimental plots, raw logs, and simulation. P
     - WP1 switching cross-track error: same magnitude 5 mm, sign reversed only. Caused by the short 0.25 m Start → WP1 (Section 8, item 8); resolved by path settings
 - Identical results confirmed before and after cleanup and before and after build (222 channels, max difference 0)
 
+- Video: [improved/video/improved_live_view.mp4](improved/video/improved_live_view.mp4) (33.3 s simulation, STL 3D view + error plots, `sim_record([], f, 'improved_setup', 'improved_sim')`)
+
+![Improved video frame](improved/img/v10_live_frame.png)
+
+*Figure 7. Improved v10 video frame (t = 23.9 s, Line2 pen down)*
+
 ## 10. Experiment Code (8_experiment)
 
 ### 10.1 Structure

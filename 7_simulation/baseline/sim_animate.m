@@ -80,7 +80,7 @@ annotation(S.fig, 'textbox', [0 0.952 1 0.045], 'EdgeColor','none', 'Color','w',
     'String','Trajectory Tracking Control of a Magnetic-Adhesion Wall-Climbing Tracked Robot');
 annotation(S.fig, 'textbox', [0 0.922 1 0.034], 'EdgeColor','none', 'Color',[0.85 0.90 0.97], ...
     'HorizontalAlignment','center', 'FontSize',12, 'FontAngle','italic', 'Interpreter','none', ...
-    'String','v9 controller (original code) + AVT-3C wall plant (5_XY)   ZeroKey sawtooth error, yaw stiction');
+    'String', base_or('anim_label', 'v9 controller (original code) + AVT-3C wall plant (5_XY)   ZeroKey sawtooth error, yaw stiction'));
 S.sub = annotation(S.fig, 'textbox', [0 0.882 0.46 0.032], 'EdgeColor','none', ...
     'HorizontalAlignment','center', 'FontSize',12, 'FontWeight','bold', 'Color',navy, 'String','');
 
@@ -120,13 +120,15 @@ S.tsg = title(S.axs, 'XY stage carriages', 'FontWeight','bold', 'FontSize',10);
 %  each row: {LaTeX symbol, value, unit, header flag}. Symbols as in the README ch. 4 equations
 I = base_or('prm', struct());
 G = {
-  'Line law traj (mode 3), v9', [], '', 1
+  'Line law traj (mode 3)', [], '', 1
   'k_x',               I.traj.traj_kx,                's^{-1}', 0
   'k_y',               I.traj.traj_ky,                'rad\,m^{-1}s^{-1}', 0
   'k_\theta',          I.traj.traj_kth,               's^{-1}', 0
   'v_{ref}',           I.traj.traj_vref,              'm\,s^{-1}', 0
   'crab_{ff}',         rad2deg(I.ilos.CRAB_FF),       'deg', 0
-  'Turn (mode 2), v9 turn\_ctrl', [], '', 1
+  'Yaw-rate PID3 (I1)', [], '', 1
+  'K_P,\;K_I',         [I.pid3.P I.pid3.I],           '-', 0
+  'Turn (mode 2), turn\_ctrl', [], '', 1
   'u_{pulse}',         I.turn_ctrl_prm(11),           '\mu s', 0
   'e_{fine},\;e_{kick}', [I.turn_ctrl_prm(10) I.turn_ctrl_prm(15)], 'deg', 0
   'Position filter PF', [], '', 1

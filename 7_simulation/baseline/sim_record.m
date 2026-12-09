@@ -1,12 +1,15 @@
-function vfile = sim_record(out, vfile)
+function vfile = sim_record(out, vfile, setup, model)
 %SIM_RECORD  Replays the closed-loop result in the 3D live view (STL) and saves an MP4 (same as 5_XY XY_record_live)
-%   with the given result
+%   sim_record                      -> baseline run, video/base_live_view.mp4
+%   sim_record([], f, setup, model) -> e.g. ('improved_setup', 'improved_sim') for the v10 video
 %   Frames are rendered off-screen from one figure (print -RGBImage) — not a screen capture. One frame per 0.1 s, 20 fps (2x)
 here = fileparts(mfilename('fullpath'));  cd(here);
 if nargin < 2 || isempty(vfile), vfile = fullfile(here, 'video', 'base_live_view.mp4'); end
-evalin('base', 'sim_setup;');
+if nargin < 3 || isempty(setup), setup = 'sim_setup'; end
+if nargin < 4 || isempty(model), model = 'base_sim'; end
+evalin('base', [setup ';']);
 if nargin < 1 || isempty(out)
-    out = sim('base_sim', 'StopTime', '70');
+    out = sim(model, 'StopTime', '70');
 end
 %  geometry read by sim_animate (wall frame)
 evalin('base', ['r_pen0 = r_pen_true; pen_d = r_pen0 - r_tag; line_pre = 0.0; line_post = 0.0; ' ...

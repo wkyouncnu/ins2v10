@@ -383,6 +383,12 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
     - WP1 전환 횡오차: 크기 5 mm 로 같고 부호만 바뀜. Start → WP1 0.25 m 가 짧은 것이 원인이며 (8 장 8 번) 경로 설정으로 해결
 - 정리 전후, 빌드 전후 결과가 같음을 확인 (222 채널 최대 차 0)
 
+- 동영상: [improved/video/improved_live_view.mp4](improved/video/improved_live_view.mp4) (33.3 s 시뮬레이션, STL 3D 화면 + 오차 그래프, `sim_record([], f, 'improved_setup', 'improved_sim')`)
+
+![개선판 동영상 장면](improved/img/v10_live_frame.png)
+
+*그림 7. 개선 v10 동영상 장면 (t = 23.9 s, Line2 펜 내림)*
+
 ## 10. 실험용 코드 (8_experiment)
 
 ### 10.1 구성
