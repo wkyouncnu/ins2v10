@@ -1,7 +1,8 @@
-function vfile = sim_record(out, vfile, setup, model)
+function vfile = sim_record(out, vfile, setup, model, fps)
 %SIM_RECORD  Replays the closed-loop result in the 3D live view (STL) and saves an MP4 (same as 5_XY XY_record_live)
 %   sim_record                      -> baseline run, video/base_live_view.mp4
 %   sim_record([], f, setup, model) -> e.g. ('improved_setup', 'improved_sim') for the v10 video
+%   sim_record(out, f, setup, model, 30) -> real time at 30 fps (default: 10 frames per s played at 20 fps, 2x)
 %   Frames are rendered off-screen from one figure (print -RGBImage) — not a screen capture. One frame per 0.1 s, 20 fps (2x)
 here = fileparts(mfilename('fullpath'));  cd(here);
 if nargin < 2 || isempty(vfile), vfile = fullfile(here, 'video', 'base_live_view.mp4'); end
@@ -19,10 +20,11 @@ WP = [R.wp1_p1(end) R.wp1_p2(end); R.wp2_p1(end) R.wp2_p2(end)];
 lineAB = [-WP(1,2); WP(1,1); -WP(2,2); WP(2,1)];          % to wall (x, y)
 md = R.mode_goto_start + 2*R.mode_turning + 3*R.mode_line + 4*R.mode_stop;
 pen_on = double(R.mode_line > 0.5 & R.wp_idx == 2);
-dt = 0.1;  t_end = R.t(end);
+if nargin < 5 || isempty(fps), dt = 0.1; fr = 20; else, dt = 1 / fps; fr = fps; end
+t_end = R.t(end);
 close(findobj('Type','figure', 'Tag','XY_live'));
 ws = warning('off', 'all');  cw = onCleanup(@() warning(ws));
-vw = VideoWriter(vfile, 'MPEG-4');  vw.FrameRate = 20;  vw.Quality = 90;  open(vw);
+vw = VideoWriter(vfile, 'MPEG-4');  vw.FrameRate = fr;  vw.Quality = 90;  open(vw);
 for t = 0:dt:t_end
     k = find(R.t <= t + 1e-9, 1, 'last');  if isempty(k), k = 1; end
     ph = at(L.pen_h, t);

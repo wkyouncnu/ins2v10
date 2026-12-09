@@ -26,3 +26,7 @@ logs/
 /7_simulation/algorithms/ppt/_qa/
 /7_simulation/algorithms/ppt/_qa_eq/
 /7_simulation/algorithms/ppt/*_latex.pptx
+
+# experiment video (original, not published)
+KakaoTalk_*.mp4
+*_sync*.mp4
