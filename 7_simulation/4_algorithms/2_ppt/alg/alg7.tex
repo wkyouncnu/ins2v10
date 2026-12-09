@@ -1,0 +1,20 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.58in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 7}\ \ Point-turn actuation state machine\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require heading error $e_\psi$, yaw rate $\omega_m$, hold flag $h$
+\State Entry: $s\gets\mathrm{sgn}(e_\psi)$; Kick if $|e_\psi|>15^\circ$, Pulse if $|e_\psi|>2^\circ$, else Hold
+\State Kick: ramp $u$; Run after two samples of $s\,\omega_m>3^\circ/$s; Hold on cut
+\State Run: $u\gets u_{run}$; Kick if stalled for 0.5 s; Hold on cut
+\State Pulse: $u\gets u_P$ for 0.12 s, then Hold
+\State Hold: $u\gets0$; after 0.35 s restart if $|e_\psi|>2^\circ$ and $|\omega_m|<2^\circ/$s
+\Ensure steering effort $W$ (replaces the yaw-rate PI output during the turn)
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

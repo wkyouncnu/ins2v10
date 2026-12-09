@@ -1,0 +1,26 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.73in}\noindent{\footnotesize\textbf{Code excerpt: zk\_filter\_step (called by the PF\_filter block)}}\par\vspace{1pt}\begin{lstlisting}
+if s.valid, s.p_hat = s.p_hat + P.Ts * v_wall; end   % prediction
+% new sample z:
+innov = z - s.p_hat;
+alpha = P.Ts_zk / P.tau;
+if norm(innov) > P.reset_dist
+    s.p_hat = z;
+elseif s.reconverge
+    s.p_hat = s.p_hat + min(1, P.k_reconverge * alpha) * innov;
+elseif norm(innov) < P.gate
+    s.p_hat = s.p_hat + alpha * innov;
+else
+    s.reject = true;
+end   % flag resets omitted
+\end{lstlisting}\end{minipage}
+\end{document}

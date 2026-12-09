@@ -1,0 +1,30 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.83in}\noindent{\footnotesize\textbf{MATLAB Function excerpt: Line\_Tracking\_Mode (Simulink)}}\par\vspace{1pt}\begin{lstlisting}
+d_traj     = min(VREF * max(0, t_traj), dist_total);
+s_al       = (x - WP1(1)) * c + (y - WP1(2)) * s;
+x_r  = WP1(1) + d_traj * cos(psi_line);
+y_r  = WP1(2) + d_traj * sin(psi_line);
+th_r = psi_line + CRAB_FF;
+if d_traj < dist_total
+    vr_ff = VREF;
+else
+    vr_ff = 0;
+end
+dxg = x_r - x;  dyg = y_r - y;  ct = cos(theta);  st = sin(theta);
+ex  =  ct * dxg + st * dyg;
+ey  = -st * dxg + ct * dyg;                        % [m] lateral, + = rabbit on the robot's left
+eth = atan2(sin(th_r - theta), cos(th_r - theta));
+ex_s = max(-EX_MAX, min(EX_MAX, ex));
+v_cmd     = vr_ff * cos(eth) + KX * ex_s;
+omega_cmd = KY * ey + KTH * sin(eth);
+\end{lstlisting}\end{minipage}
+\end{document}

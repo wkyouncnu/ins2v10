@@ -1,0 +1,27 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.58in}\noindent{\footnotesize\textbf{MATLAB Function excerpt: Turning\_Straight\_Mode (Simulink)}}\par\vspace{1pt}\begin{lstlisting}
+raw = th_err;
+if fz_on > 0.5
+    fz_e = fz_e + atan2(sin(raw - fz_raw), cos(raw - fz_raw));
+    fz_raw = raw;
+    if abs(fz_e) < pi / 2
+        fz_on = 0;
+    else
+        th_err = fz_e;
+    end
+elseif abs(raw) > DIR_THR && sgn(raw) ~= -1
+    fz_on = 1; fz_raw = raw;
+    fz_e = raw - sgn(raw) * 2 * pi;
+    th_err = fz_e;
+end
+\end{lstlisting}\end{minipage}
+\end{document}

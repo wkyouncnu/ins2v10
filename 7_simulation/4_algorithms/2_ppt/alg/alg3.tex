@@ -1,0 +1,24 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.33in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 3}\ \ Heading from the quaternion twist angle\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require ZeroKey quaternion $\mathbf{q}$, flags ready and armed
+\State $\theta_{abs}\gets$ absolute heading of $\mathbf{q}$; push into the 1 s ring buffer
+\If{not (ready and armed)} clear the reference
+\ElsIf{no reference} $\mathbf{q}_0\gets\mathbf{q}$, $\theta_0\gets$ circular mean, $\delta\gets0$, $\omega_m\gets0$
+\ElsIf{a new stamp has arrived}
+  \State $\delta^{+}\gets$ twist angle of $\mathbf{q}_0^{*}\otimes\mathbf{q}$
+  \If{$|\mathrm{wrap}(\delta^{+}-\delta)|\le5^\circ$ or confirmed by 2 samples} $\delta\gets\delta^{+}$ \EndIf
+  \State update $\omega_m$ by the first-order filter
+\EndIf
+\State $\psi\gets\mathrm{wrap}(\theta_0+\delta)$ if referenced, else the circular mean
+\Ensure heading $\psi$, yaw rate $\omega_m$, body-axis speed $u$
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

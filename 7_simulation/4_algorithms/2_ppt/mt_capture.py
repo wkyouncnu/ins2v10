@@ -35,6 +35,10 @@ def for_mathtype(src):
     s = re.sub(r'^(?:\s|\\[ ,;:]|\\q?quad)+|(?:\s|\\[ ,;:]|\\q?quad)+$', '', s)
     # MathType's "\ " is narrow: "31\ \mathrm{1/s}" reads as "311/s". Double it before a digit unit.
     s = re.sub(r'(\d)\\ \s*\\mathrm\{(\d)', r'\1\\ \\ \\mathrm{\2', s)
+    s = re.sub(r'(\d)\\,\s*\\mathrm\{(s|Hz|mm|m|ms)\}', r'\1\\ \\ \\mathrm{\2}', s)   # thin space before a unit
+    # bare bars get relation spacing in MathType ("| e |>15"): fence them with \left \right
+    s = re.sub(r'\\\|(.+?)\\\|', lambda m: '\\left\\|' + m.group(1) + '\\right\\|', s)
+    s = re.sub(r'(?<!\\)\|([^|\\]*(?:\\[^|][^|\\]*)*?)(?<!\\)\|', lambda m: '\\left|' + m.group(1) + '\\right|', s)
     s = re.sub(r'\\(min|max|arg\s*min|arg\s*max)_', r'\\\1\\limits_', s)   # limits below, as in display LaTeX
     s = s.replace(r'\boldsymbol', r'\mathbf').replace(r'\texttt', r'\mathrm').replace(r'\dfrac', r'\frac')
     s = s.replace(r'\!', ' ')            # a space, not '': "\int\!e_h" must not become "\inte_h"

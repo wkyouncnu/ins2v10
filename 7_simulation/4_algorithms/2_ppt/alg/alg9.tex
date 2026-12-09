@@ -1,0 +1,21 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{4.83in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 9}\ \ Track allocation with dead-band compensation\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require throttle $V$, steering $W$, hold flag $h$
+\State $\bar v\gets\mathrm{sat}_1(V/0.5)$, $\bar w\gets\mathrm{sat}_1(W/0.5)$
+\State $S\gets\mathrm{sat}_{P_e}(\bar wP_e)$ \Comment{steering first}
+\State $T\gets\mathrm{sat}_{P_e-|S|}(\bar vP_e)$ \Comment{throttle takes the rest}
+\State $L\gets T-S$, $R\gets T+S$; add the direction-dependent dead band
+\State $\mathrm{PWM}_L\gets1500+L^{\prime}$, $\mathrm{PWM}_R\gets1500-R^{\prime}$, clip to $[1100,1900]$
+\If{$h$} $\mathrm{PWM}_L,\mathrm{PWM}_R\gets1500$ \EndIf
+\Ensure motor commands, published at 20 Hz
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

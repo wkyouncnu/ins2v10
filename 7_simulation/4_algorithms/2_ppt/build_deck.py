@@ -1,76 +1,95 @@
 # -*- coding: utf-8 -*-
-"""v10 controller algorithm deck (AVT-3C magnet-wall tracked robot + Zaber XY pen stage).
-Korean body text, LaTeX equations (alt text 'LaTeX: <src>' for mt_replace.py), native ICRA-style diagrams.
-Content: ../ALGORITHMS_draft.md (equations checked against the Simulink code).
+"""Algorithm deck: straight-line tracking control of the magnet-adhesion wall-climbing tracked robot (final controller).
+Korean body text in bullet style, all mathematics as LaTeX pictures (alt text 'LaTeX: <src>', replaced by MathType
+objects in mt_replace.py), IEEE-style algorithm boxes and MATLAB code excerpts rendered by pdflatex (alg/*.tex),
+geometry figures from figs.py, Stateflow chart exported off-screen (fig/stateflow_chart.png).
 Usage: py build_deck.py [out.pptx]"""
-import os, sys, io, math
+import os, sys, io
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 from deck_lib import *
+import figs
 
-ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))            # 7_simulation
-IMG10 = os.path.join(ROOT, '3_improved', '1_img')
-IMG9 = os.path.join(ROOT, '2_baseline', '1_img')
+ROOT = os.path.abspath(os.path.join(HERE, '..', '..'))                 # 7_simulation
+IMG = os.path.join(ROOT, '3_improved', '1_img')
+FIGD = os.path.join(HERE, 'fig')
+CODE = os.path.join(HERE, 'code')
 D = Deck()
-T = lambda x: ('t', x); E = lambda x: ('e', x); H_ = lambda x: ('h', x); B = lambda x: ('b', x)
-MONO = 'Consolas'
-CODEBG = RGBColor(0xF7, 0xF8, 0xFA)
-SRC = 'ALGORITHMS_draft.md'
+B = lambda x: ('b', x); H_ = lambda x: ('h', x); T = lambda x: ('t', x)
+TNR = 'Times New Roman'
+EQN = [0]
 
 
-# ------------------------------------------------------------------ helpers
-def code(s, x, y, w, h, lines, size=9.5, head='Pseudocode'):
-    """Monospace pseudocode box. Lines are placed verbatim (no automatic subscripts)."""
-    need0 = len(lines) * size * 1.2 / 72 + 0.34
-    if need0 < h:
-        h = need0
-    D.rect(s, x, y, w, h, fill=CODEBG, line=RULE, lw=0.75)
-    D.text(s, x + 0.08, y + 0.03, w - 0.16, 0.2, head, 8.5, True, color=LGREY)
-    t = s.shapes.add_textbox(Inches(x + 0.08), Inches(y + 0.22), Inches(w - 0.16), Inches(h - 0.26))
-    tf = t.text_frame; tf.word_wrap = False
-    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
-    for i, ln in enumerate(lines):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.line_spacing = 1.0
-        r = p.add_run(); r.text = ln if ln else ' '
-        r.font.size = Pt(size); r.font.name = MONO; r.font.color.rgb = BODY
-    need = len(lines) * size * 1.2 / 72 + 0.3
-    wide = max(len(l) for l in lines) * size * 0.55 / 72 + 0.16
-    if need > h + 0.02:
-        D.issues.append('code box tall on slide %d: %.2f > %.2f' % (len(D.p.slides), need, h))
-    if wide > w + 0.02:
-        D.issues.append('code box wide on slide %d: %.2f > %.2f' % (len(D.p.slides), wide, w))
+def eqn(s, src, x, y, w, scale=1.4, maxh=None):
+    EQN[0] += 1
+    return D.eqn(s, src, x, y, w, EQN[0], scale, maxh)
 
 
-def box(s, x, y, w, h, label, size=11, fill=WHITE, font=MONO, color=INK, lw=1.0, bold=False, italic=False):
-    r = D.rect(s, x, y, w, h, fill=fill, line=INK, lw=lw)
-    tf = r.text_frame; tf.word_wrap = True
-    tf.margin_left = tf.margin_right = Inches(0.03); tf.margin_top = tf.margin_bottom = 0
-    tf.vertical_anchor = MSO_ANCHOR.MIDDLE
-    lines = label if isinstance(label, list) else [label]
-    for i, ln in enumerate(lines):
-        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
-        p.alignment = PP_ALIGN.CENTER
-        rr = p.add_run(); rr.text = ln
-        rr.font.size = Pt(size if i == 0 else size - 2); rr.font.name = font if i == 0 else FONT
-        rr.font.color.rgb = color if i == 0 else GREY; rr.font.bold = bold and i == 0; rr.font.italic = italic
-    return r
+def eqs(s, srcs, x, y, w, gap=0.12, scale=1.4, maxh=None):
+    for src in srcs:
+        y += eqn(s, src, x, y, w, scale, maxh) + gap
+    return y
 
 
-def N(t):
-    """Code name: keep underscores literal (no automatic subscript)."""
-    return t.replace('_', '_\u200b')
+def bullets(s, items, x, y, w, size=12.5, bottom=6.9):
+    return D.flow(s, [B(t) if not isinstance(t, tuple) else t for t in items], x=x, y=y, w=w, size=size, bottom=bottom)
 
 
-def lab(s, x, y, w, txt, size=9.5, color=INK, font=FONT, align=None, italic=False, h=0.22):
-    return D.text(s, x, y, w, h, txt, size, False, italic, color=color, font=font, align=align)
+def fig(s, png, lim, x, y, w, anchors, labels, sc=1.0):
+    """Place a figs.py picture (covers exactly lim) and its LaTeX labels: labels = {anchor: (latex, ha, va)}."""
+    x0, x1, y0, y1 = lim
+    h = w * (y1 - y0) / (x1 - x0)
+    pic = s.shapes.add_picture(png, Inches(x), Inches(y), Inches(w), Inches(h))
+    pic._element.nvPicPr.cNvPr.set('descr', 'Figure')
+    k = w / (x1 - x0)
+    for key, v in labels.items():
+        src, ha, va = (v + ('c', 'c'))[:3] if isinstance(v, tuple) else (v, 'c', 'c')
+        ax, ay = anchors[key]
+        D.lbl(s, src, x + (ax - x0) * k, y + (y1 - ay) * k, sc * 1.3, ha, va)
+    return h
 
 
-def dot(s, x, y, r=0.035, fill=INK):
-    D.rect(s, x - r, y - r, 2 * r, 2 * r, fill=fill, line=INK, lw=0.75, shape=MSO_SHAPE.OVAL)
+def cap(s, x, y, w, txt):
+    D.text(s, x, y, w, 0.28, txt, 11, False, True, color=GREY, font=FONT, align=PP_ALIGN.CENTER)
 
 
-def eqs(s, items, x, y, w, bottom, scale=1.55, size=12.5, gap=0.08):
-    return D.flow(s, items, x=x, y=y, w=w, bottom=bottom, scale=scale, size=size, gap=gap)
+def note(s, x, y, w, txt, size=10.5):
+    D.text(s, x, y, w, 0.28, txt, size, False, False, color=GREY, font=FONT)
+
+
+def blk(s, x, y, w, h, label, sub=None, shade=False, size=11.5):
+    D.rect(s, x, y, w, h, fill=SHADE if shade else WHITE, line=INK, lw=1.0)
+    D.text(s, x + 0.03, y + (0.04 if sub else 0), w - 0.06, h - (0.3 if sub else 0), label, size, False, color=INK,
+           font=FONT, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+    if sub:
+        D.lbl(s, sub, x + w / 2, y + h - 0.2, 0.95)
+
+
+def code_file(name):
+    return open(os.path.join(CODE, name), encoding='utf-8').read()
+
+
+def excerpt(name, start, end, tail=''):
+    """Lines of a model MATLAB script from the line containing `start` to the line containing `end`, comments removed."""
+    ls = code_file(name).split('\n')
+    i = next(k for k, l in enumerate(ls) if start in l)
+    j = next(k for k in range(i, len(ls)) if end in ls[k])
+    out = []
+    for l in ls[i:j + 1]:
+        c = l.split('%')[0].rstrip() if '%' in l and "'" not in l else l.rstrip()
+        if c.strip():
+            out.append(c)
+    ind = min(len(l) - len(l.lstrip()) for l in out)
+    return '\n'.join(l[ind:] for l in out) + ('\n' + tail if tail else '')
+
+
+def pf_code():
+    """Prediction and correction of zk_filter_step.m; bookkeeping lines (flag resets, logging) omitted."""
+    skip = ('s.reject = false', 's.t_reject = 0', 's.reconverge = false', 's.innov_norm', 'n = sqrt')
+    ls = [l for l in excerpt('zk_filter_step.m', 'innov = z - s.p_hat;', 's.reject = true;').split('\n') if not any(k in l for k in skip)]
+    ls = [l for l in ls if l not in ('    if n < P.gate', '    end')]
+    ls = [l.replace('if n >', 'if norm(innov) >').replace('elseif n <', 'elseif norm(innov) <') for l in ls]
+    head = 'if s.valid, s.p_hat = s.p_hat + P.Ts * v_wall; end   % prediction\n% new sample z:\n'
+    return head + '\n'.join(ls) + '\nend   % flag resets omitted'
 
 
 def title_like(s):
@@ -78,730 +97,672 @@ def title_like(s):
     D.text(s, 11.88, 7.18, 1.0, 0.25, '', 9, color=GREY, align=PP_ALIGN.RIGHT)
 
 
-# =============================================================== 1 Title
+# =============================================================== Title
 s = D.p.slides.add_slide(D.blank)
 s.background.fill.solid(); s.background.fill.fore_color.rgb = WHITE
-D.text(s, 0.7, 1.55, 6.3, 0.6, 'Chungnam National University · Dept. of Autonomous Vehicle System Engineering', 11, True, color=GREY)
-D.text(s, 0.7, 2.2, 6.2, 1.9, ['v10 제어기 알고리즘', 'Magnet-Wall Tracked Robot', 'AVT-3C + XY Pen Stage'], 30, True, color=NAVY, font=SERIF)
-D.text(s, 0.7, 4.45, 5.9, 1.1, '자석 흡착식 궤도 로봇(skid-steer)의 벽면 직선 주행 제어기. ZeroKey 위치·자세 추정, 시간 기반 토끼 추종, 요 각속도 PI 루프, 제자리 회전 상태기계, 궤도 PWM 배분, Zaber XY 스테이지 펜 보정까지의 전 과정 정리', 13, color=GREY)
-D.text(s, 0.7, 5.75, 5.9, 0.3, 'AI Field Robotics Lab', 12, True, color=BLUE)
-D.img(s, os.path.join(IMG10, 'improved_sim.png'), 6.95, 1.6, 6.0, 4.3, 'Simulink 폐루프 모델 improved_sim (최상위)')
+D.text(s, 0.7, 1.35, 6.4, 0.4, 'AI Field Robotics Lab · Chungnam National University', 12, True, color=GREY)
+D.text(s, 0.7, 1.9, 6.3, 1.8, ['자석 흡착식 벽면 궤도 로봇의', '직선 경로 추종 제어 알고리즘'], 30, True, color=NAVY, font=SERIF)
+D.text(s, 0.7, 3.55, 6.3, 0.9, 'Straight-Line Path Tracking Control of a Magnet-Adhesion Wall-Climbing Tracked Robot with an XY Pen Stage',
+       15, False, True, color=GREY, font=TNR)
+D.text(s, 0.7, 4.65, 6.0, 1.3, ['· UWB/초음파 측위(ZeroKey) 기반 위치·heading 추정', '· 가상 기준점 추종 유도와 요 각속도 PI 제어',
+                                '· 제자리 선회 구동 상태기계와 궤도 PWM 배분', '· XY 스테이지 펜 위치 보정'], 13, color=BODY)
+h = fig(s, *figs.frames()[:2], 7.3, 1.2, 5.6, figs.frames()[2],
+        {'xI': r'x_I', 'yI': r'y_I', 'zI': r'z_I', 'xB': r'x_B', 'yB': r'y_B', 'psi': r'\psi'})
 title_like(s)
-s.notes_slide.notes_text_frame.text = 'v10 은 v9 에 두 가지 변경(I1 PID3 게인, I2 회전 목표 crab FF)을 더한 최종 개선판임. 수식은 모두 ALGORITHMS_draft.md 의 코드 대조 결과를 따름.'
+s.notes_slide.notes_text_frame.text = '벽면에서 직선을 따라 주행하며 펜으로 선을 그리는 궤도 로봇의 최종 제어 알고리즘 정리.'
 
-# =============================================================== 2 Contents
-s = D.slide('목차', 'v10 제어기: 구조 → 추정 → 유도·제어 → 결과', note='전체 구성임.')
-D.table(s, [['Part', '주제', '내용'],
-            ['', '요약', 'v10 정의, 변경 I1·I2, v9 대비 결과 요약'],
-            ['A', '시스템과 전체 구조', '로봇·좌표계·센서 주기, Simulink 폐루프, 9 개 제어 상자와 SYS_BUS, 측정→PWM 식 사슬, 모드 상태기계'],
-            ['B', '추정 (ZK_Input_PF)', 'ZK 게이트 상태기계, 위치 필터(예측·보정), 쿼터니언 비틀림 heading·요율 LPF, 평면 투영·태그 오프셋'],
-            ['C', '유도와 제어', 'Guards, 웨이포인트 관리, 토끼 추종 법칙, 회전 목표(I2), PID3 요율 루프(I1), turn_ctrl, 속도 루프, PWM 배분, XY 펜 보정'],
-            ['D', '파라미터와 결과', '주요 수치 표, v9 대 v10 시뮬레이션 비교, 미확인 사항, 참고문헌']],
-        0.45, 1.4, 12.43, [0.7, 3.2, 8.5], 13, 0.62)
-D.flow(s, [T('수식·수치 출처: ALGORITHMS_draft.md (Simulink 모델 improved_sim 의 MATLAB Function·Stateflow 코드와 파라미터 파일 대조). 슬라이드 표기는 간략화했으나 의미는 동일함.')], y=5.4, size=12)
+# =============================================================== Outline
+s = D.slide('목차', '추정 → 감시 → 유도 → 제어 → 배분의 순서로 정리함')
+D.table(s, [['구분', '주제', '내용'],
+            ['I', '시스템과 문제 정의', '로봇 구성·치수, 좌표계와 heading 정의, 기호, 제어 구조, 미션 상태기계'],
+            ['II', '상태 추정', '측정 유효성 검사, 위치 추정기(상보 필터), heading 추정(쿼터니언 비틀림 각), 회전중심 변환'],
+            ['III', '유도와 제어', '안전 감시, 웨이포인트 관리, 가상 기준점 추종, 제자리 선회 목표·구동, 요 각속도 PI, 속도 제어'],
+            ['IV', '구동과 보조 장치', '궤도 PWM 배분, XY 스테이지 펜 보정, 주요 파라미터, 참고문헌']],
+        0.45, 1.45, 12.43, [0.8, 2.8, 8.8], 13, 0.7)
+bullets(s, ['모든 수식과 수치는 Simulink 모델의 MATLAB Function·Stateflow 코드와 파라미터 파일에서 확인한 값임',
+            '제어 주기 0.01 s, 위치·자세 측정 약 20 Hz, 모터·스테이지 명령 발행 20 Hz'], 0.45, 5.2, 12.43, 13)
 
-# =============================================================== 3 Summary
-s = D.slide('요약', 'v10 = v9 + I1 (요율 루프 게인) + I2 (회전 목표 crab FF)', ['v10'],
-            cite='시뮬레이션: 동일 운동모델, ZK 톱니파 잡음 켬. 수치는 같은 조건의 v9·v10 폐루프 실행 결과.',
-            note='결론부터 정리함. 개선은 두 가지이며, 회전 시간과 Line2 중심 횡오차가 줄었음. 펜 오차는 ZK 잡음이 지배하므로 거의 같음.')
-eqs(s, [H_('v10 제어기'),
-        B('AVT-3C 자석 흡착 궤도 로봇이 벽면 웨이포인트(WP) 사이를 직선 주행하고, Zaber XY 스테이지가 펜 끝을 직선 위에 유지함'),
-        B('제어 주기 T_s = 0.01 s, ZeroKey(ZK) 위치·자세 약 20 Hz, PWM·스테이지 명령 발행 20 Hz'),
-        H_('v10 변경 두 가지'),
-        B('I1: PID3 요 각속도 PI 게인 K_P 3 → 6, K_I 0.5 → 3 /s (요율 루프 강화)'),
-        E(r'\text{I2:}\quad \psi_{line}=\mathrm{atan2}(d_2,\,d_1)+\psi_{ff},\qquad \psi_{ff}=2.5^\circ'),
-        B('I2 효과: 회전 종료 목표가 Line 의 heading 기준 θ_r = ψ_line + ψ_ff 와 같아져 Line 진입 직후의 heading 계단이 사라짐')],
-    0.45, 1.3, 6.3, 6.85, scale=1.5, size=13)
-D.table(s, [['지표 (mm, 잡음 켬)', 'v9', 'v10'],
-            ['첫 제자리 회전 시간', '2.62 s', '1.00 s'],
-            ['회전 종료 heading', '−92.0°', '−87.7°'],
-            ['Line2 중심 횡오차 RMS / 최대', '6.9 / 13.2', '4.2 / 6.8'],
-            ['펜 횡오차 RMS / 최대', '2.22 / 6.19', '2.29 / 8.17'],
-            ['펜 횡오차 RMS (ZK 잡음 0)', '0.76', '0.77']],
-        7.0, 1.4, 5.88, [3.0, 1.4, 1.4], 12, 0.42, hl={(1, 2): SHADE, (3, 2): SHADE})
-D.flow(s, [B('회전 시간과 로봇 중심 오차가 개선됨'),
-           B('펜 오차는 ZK 톱니파 잡음이 지배함. 잡음 0 에서는 두 판 모두 약 0.77 mm')], x=7.0, y=4.15, w=5.88, size=12.5, bottom=6.85)
+# =============================================================== PART I
+D.section('Part I', '시스템과\n문제 정의', ['로봇 구성과 치수', '좌표계와 heading', '기호 정의', '제어 구조', '미션 상태기계'],
+          pic=os.path.join(FIGD, 'g_frames.png'))
 
-# =============================================================== PART A
-D.section('Part A', '시스템과\n전체 구조', ['로봇·좌표계·센서', '9 개 제어 상자와 SYS_BUS', '측정→PWM 식 사슬', '모드 상태기계'],
-          pic=os.path.join(IMG10, 'improved_sim.png'), note='A 부는 로봇, 좌표계, 제어기 전체 구조임.')
-
-# =============================================================== A1 robot, frames, sensors
-s = D.slide('로봇과 좌표계', '제어기 좌표계: p₁ 위, p₂ 왼쪽 (벽을 마주 볼 때), heading ψ 는 +p₁ 에서 +p₂ 쪽', ['AVT-3C', 'ZeroKey', 'Xsens'],
-            cite='좌표 정의: heading_src·plane_project·tag_offset 코드. 벽면 좌표는 운동모델(sim_setup) 정의.',
-            note='제어기는 p1 위, p2 왼쪽 평면에서 동작함. (p1, p2) 순서는 p1 x p2 가 벽 바깥이 되도록 고른 것이며, (x, z) 순서로 쓰면 좌수계가 되어 각속도 피드백이 양되먹임이 됨.')
-# frame drawing (left)
-ox, oy = 1.35, 5.6
-D.arrow(s, [(ox, oy), (ox, 1.75)]); D.sig(s, r'p_1', ox + 0.08, 1.7, 1.2)
-D.arrow(s, [(ox, oy), (ox - 0.8, oy)]); D.sig(s, r'p_2', ox - 0.85, oy - 0.36, 1.2)
-D.arrow(s, [(ox + 0.25, oy + 0.2), (ox + 1.1, oy + 0.2)], color=LGREY); lab(s, ox + 1.15, oy + 0.06, 1.6, '벽면 x (오른쪽)', 9.5, GREY)
-lab(s, ox + 0.08, oy - 0.02, 1.5, '회전중심 기준', 9, GREY)
-# robot rotated by psi = 35 deg (CCW, toward +p2 = left)
-psi = math.radians(35); cx, cy = 3.25, 3.6
-fx, fy = -math.sin(psi), -math.cos(psi)              # forward on screen
-lx, ly = -math.cos(psi), math.sin(psi)               # left on screen
-Lb, Wb = 1.7, 1.15
-body = D.rect(s, cx - Wb / 2, cy - Lb / 2, Wb, Lb, fill=WHITE, line=INK, lw=1.0); body.rotation = -35
-for sg in (-1, 1):
-    tx, ty = cx + sg * lx * (Wb / 2 + 0.14), cy + sg * ly * (Wb / 2 + 0.14)
-    tr = D.rect(s, tx - 0.1, ty - (Lb + 0.1) / 2, 0.2, Lb + 0.1, fill=SHADE, line=INK, lw=0.75); tr.rotation = -35
-dot(s, cx, cy, 0.05)
-tgx, tgy = cx + fx * 0.62, cy + fy * 0.62
-dot(s, tgx, tgy, 0.05, fill=WHITE)
-D.arrow(s, [(cx, cy), (cx + fx * 1.55, cy + fy * 1.55)]); D.sig(s, r'\mathbf{f}', cx + fx * 1.6 - 0.05, cy + fy * 1.6 - 0.3, 1.2)
-D.arrow(s, [(cx, cy), (cx + lx * 1.15, cy + ly * 1.15)]); D.sig(s, r'\mathbf{l}', cx + lx * 1.2 - 0.18, cy + ly * 1.2 - 0.05, 1.2)
-D.arrow(s, [(cx, cy), (cx, cy - 1.45)], color=LGREY, head=False)
-D.sig(s, r'\psi', cx - 0.32, cy - 1.25, 1.2)
-D.sig(s, r'\mathbf{p}_c', cx + 0.1, cy + 0.05, 1.1)
-D.sig(s, r'\mathbf{r}_{tag}', tgx + 0.12, tgy - 0.12, 1.0)
-lab(s, 2.2, 5.95, 3.6, '● 회전중심  ○ ZK 태그 (164 mm 전방)', 9.5, GREY)
-# right: tables
-D.table(s, [['좌표계', '정의'],
-            ['제어기 평면', 'p₁ = 위 (ZK 월드 z), p₂ = 왼쪽 (ZK 월드 x)'],
-            ['heading ψ', '+p₁ 에서 +p₂ 쪽 (위 0, 왼쪽 +π/2, 아래 π)'],
-            ['차체 축', 'f = [cos ψ; sin ψ] 전진, l = [−sin ψ; cos ψ] 왼쪽'],
-            ['벽면 (운동모델)', 'x = −p₂ (오른쪽 +), y = p₁ (위 +), ψ_h = ψ_wall − π/2'],
-            ['ZK 월드', '[x_zk 왼쪽; y_zk 벽 바깥; z_zk 위] = [p₂; 벽거리; p₁]']],
-        5.75, 1.35, 7.13, [1.7, 5.4], 11.5, 0.36)
+# ---------------------------------------------------------------- I-1 robot
+s = D.slide('대상 시스템: 자석 흡착식 궤도 로봇과 펜 스테이지', '차체 좌표계 기준 센서·펜 장착 위치와 주요 치수 (CAD 윗면도)', ['AVT-3C'],
+            note='회전중심은 좌우 궤도 중심선의 중점으로 둠. ZeroKey 모바일 태그는 회전중심 앞 164.25 mm, 펜은 스테이지 중앙일 때 앞 24.67 mm 에 있음.')
+p, lim, A = figs.robot_body()
+fig(s, p, lim, 0.55, 1.3, 5.3, A,
+    {'xB': (r'x_B', 'l', 'c'), 'yB': (r'y_B', 'c', 'b'), 'pc': (r'O_B', 'l', 'c'), 'vL': (r'v_L', 'r', 'c'), 'vR': (r'v_R', 'l', 'c'),
+     'rt': (r'\mathbf{r}_t', 'l', 'c'), 'tag': (r'\mathrm{ZK\ tag}', 'l', 'c'), 'pen': (r'\mathbf{r}_s', 'r', 'c'),
+     'B': (r'2k_w=288.6\ \mathrm{mm}', 'c', 'b'), 'W': (r'342\ \mathrm{mm}', 'c', 't'), 'L': (r'420\ \mathrm{mm}', 'l', 'c'),
+     'stage': (r'50.8\times50.8\ \mathrm{mm}', 'r', 'c')}, 0.85)
+D.symtable(s, [['항목', '기호', '값 (차체 좌표 [전진, 왼쪽])'],
+               ['회전중심 (차체 좌표 원점)', r'$O_B$', '좌우 궤도 중심선의 중점'],
+               ['ZeroKey 모바일 태그', r'$\mathbf{r}_t$', '[164.25, −1.29] mm'],
+               ['펜 끝 (스테이지 중앙)', r'$\mathbf{r}_s$', '[24.67, 2.04] mm'],
+               ['궤도 중심 간 거리', r'$2k_w$', '288.6 mm'],
+               ['XY 스테이지 행정', '', '50.8 mm × 50.8 mm (중앙 25.4 mm)'],
+               ['차체 크기', '', '420 mm × 342 mm × 99 mm']],
+            6.3, 1.35, 6.58, [2.3, 0.9, 3.4], 11, 0.37)
 D.table(s, [['센서·출력', '주기', '제어 사용'],
-            ['ZeroKey 위치·속도·쿼터니언', '약 20 Hz (지연 50 ms)', '위치 필터, heading, 요율'],
-            ['Xsens IMU', '100 Hz', '미사용 (로그·경고 전용)'],
-            ['스테이지 엔코더', '20 Hz', 'XY_PenCtrl 상태 확인'],
-            ['제어 연산', 'T_s = 0.01 s', '모든 상자'],
-            ['PWM·스테이지 명령', '20 Hz (Rate Transition)', '모터·스테이지 토픽']],
-        5.75, 3.7, 7.13, [2.6, 2.2, 2.33], 11.5, 0.36)
-D.flow(s, [B('R(ψ) = [cos ψ, −sin ψ; sin ψ, cos ψ] 를 (p₁, p₂) 평면에서 사용함. Xsens 는 heading·위치 어디에도 쓰지 않음')], x=5.75, y=6.3, w=7.13, size=11, bottom=6.92)
+            ['ZeroKey 위치·속도·쿼터니언', '약 20 Hz, 지연 약 50 ms', '위치·heading·요 각속도'],
+            ['Xsens IMU', '100 Hz', '미사용 (기록 전용)'],
+            ['스테이지 엔코더', '20 Hz', '스테이지 상태 확인'],
+            ['제어 연산 / 명령 발행', '100 Hz / 20 Hz', '전 블록 / 모터·스테이지']],
+        6.3, 4.15, 6.58, [2.6, 2.1, 1.88], 11, 0.37)
+bullets(s, ['궤도 속도는 좌우 PWM 으로 개별 지령, 차체는 skid-steer 기구학',
+            '펜 위치는 XY 스테이지가 차체 좌표에서 독립적으로 보정'], 6.3, 6.1, 6.58, 11.5)
 
-# =============================================================== A2 Simulink closed loop
-s = D.slide('Simulink 폐루프 모델', '제어기 상자 + 로봇·스테이지 운동모델 + 센서 모델', ['improved_sim.slx'],
-            note='폐루프 모델 최상위와 Controller 내부임. Controller 는 실험 모델과 같은 코드를 쓰고, 플랜트와 센서는 시뮬레이션 전용임.')
-D.img(s, os.path.join(IMG10, 'improved_sim.png'), 0.45, 1.3, 6.3, 3.6, '최상위: Controller · RobotPlant · Sensors · StagePlant')
-D.img(s, os.path.join(IMG10, 'improved_sim__Controller.png'), 6.9, 1.3, 5.98, 3.6, 'Controller 내부: 9 개 상자 + Logging')
-D.table(s, [['블록', '내용'],
-            ['RobotPlant', 'PWM → 가상 ESC(데드밴드) → 궤도 속도 1차 지연 → 내부 속도 PI → 궤도 힘 → Zou(2018) 궤도차량 동역학, 고정 스텝 0.5 ms'],
-            ['Sensors', 'ZeroKey: 50 ms 지연, 20 Hz, 톱니파 위치 오차(1–2 s 고정 간격), heading 잡음 0.05°. Xsens 100 Hz. 스테이지 엔코더 20 Hz'],
-            ['StagePlant', 'ZOH 0.04 s → 사다리꼴 궤적(104 mm/s, 500 mm/s²) → 서보 → 엔코더 (0–50.8 mm)'],
-            ['PenTrace', '참값 펜·중심 위치의 WP1→WP2 직선 횡오차 e_pen, e_c (평가 전용)']],
-        0.45, 5.0, 12.43, [1.6, 10.8], 11, 0.36)
+# ---------------------------------------------------------------- I-2 frames
+s = D.slide('좌표계와 heading 정의', '벽면을 바깥에서 볼 때의 관성 좌표계와 차체 좌표계', ['Frames'],
+            note='관성 좌표계 x_I 는 위, y_I 는 왼쪽, z_I 는 벽 바깥. x_I × y_I = z_I 이므로 오른손 좌표계임. heading 은 x_I 에서 x_B 까지 z_I 축 기준 반시계 방향 각. Zou(2018)·Sabiha(2022) 의 궤도차량 정의(관성 좌표계 기준 차체 전진축의 각)와 같은 형식이며 축 이름만 벽면 배치에 맞춤.')
+p, lim, A = figs.frames()
+fig(s, p, lim, 0.45, 1.35, 5.9, A,
+    {'xI': (r'x_I', 'l', 'c'), 'yI': (r'y_I', 'c', 'b'), 'zI': (r'z_I', 'l', 'c'), 'OI': (r'O_I', 'l', 'c'),
+     'xB': (r'x_B', 'r', 'c'), 'yB': (r'y_B', 'r', 'c'), 'psi': (r'\psi', 'c', 'c'), 'p': (r'\mathbf{p}', 'l', 'c'),
+     'tag': (r'\mathrm{ZK\ tag}', 'l', 'c'), 'pc': (r'O_B', 'l', 'c')}, 0.9)
+y = eqs(s, [r'\mathbf{p}=\begin{bmatrix}p_1\\ p_2\end{bmatrix},\qquad \mathbf{f}(\psi)=\begin{bmatrix}\cos\psi\\ \sin\psi\end{bmatrix},\qquad \mathbf{l}(\psi)=\begin{bmatrix}-\sin\psi\\ \cos\psi\end{bmatrix}',
+            r'R(\psi)=\begin{bmatrix}\cos\psi & -\sin\psi\\ \sin\psi & \cos\psi\end{bmatrix},\qquad \dot{\mathbf{p}}=u\,\mathbf{f}(\psi)+v_y\,\mathbf{l}(\psi),\qquad \dot\psi=\omega'],
+        6.6, 1.35, 6.28, 0.1, 1.35)
+D.symtable(s, [['좌표계', '축 정의', '관계'],
+               ['관성 좌표계 (제어기)', '위, 왼쪽, 벽 바깥', r'$(x_I,\,y_I,\,z_I)$'],
+               ['차체 좌표계', '전진, 왼쪽, 벽 바깥', r'$(x_B,\,y_B,\,z_B)$'],
+               ['ZeroKey 월드', '왼쪽, 벽 바깥, 위', r'$(p_1,p_2)=(z_{zk},\,x_{zk})$'],
+               ['벽면 (시뮬레이터)', '오른쪽, 위, 벽 바깥', r'$(x_w,y_w)=(-p_2,\,p_1)$']],
+            6.6, y + 0.05, 6.28, [2.1, 1.9, 2.28], 11, 0.38)
+bullets(s, ['heading 은 관성 좌표계 첫째 축에서 차체 전진축까지의 반시계 방향 각 (위 0, 왼쪽 90°, 아래 180°)',
+            '첫째·둘째 축의 순서를 바꾸면 좌수계가 되어 요 각속도 되먹임의 부호가 반전됨',
+            '궤도차량 문헌의 정의(관성 좌표계에 대한 차체 전진축 각)와 같은 형식이며 축 이름만 벽면 배치에 맞춤'],
+        6.6, y + 2.05, 6.28, 11.5)
 
-# =============================================================== A3 architecture diagram
-s = D.slide('제어기 구조: 9 개 상자와 SYS_BUS', '모든 상자는 SYS_BUS 하나를 읽고 자기 버스를 씀 (왼쪽 → 오른쪽 실행 흐름)', ['Controller'],
-            note='원본 구조를 그대로 유지함. 각 상자는 9 개 상자 출력 버스를 묶은 SYS_BUS 를 입력으로 받고, 자기 이름의 버스를 출력함. 상자 사이의 대수 루프는 Unit Delay 로 끊음.')
-names = ['ROS_IO', 'ZK_Input_PF', 'Guards', 'Mission_Chart', 'Line_Tracking', 'Turn_Control', 'Speed_Loop', 'PWM_Out', 'XY_PenCtrl']
-roles = ['입출력 배선', '위치·heading 추정', '안전 게이트', '모드·WP', '토끼 추종', '요율·회전', '속도 PI+FF', 'PWM 배분', '펜 스테이지']
-bw, gap, x0, by, bh = 1.2, 0.165, 0.62, 1.75, 0.82
-busy = 3.35
-D.rect(s, 0.55, busy - 0.05, 12.25, 0.1, fill=INK)
-lab(s, 11.7, busy + 0.08, 1.2, 'SYS_BUS', 10, INK, MONO)
-for i, (n, r) in enumerate(zip(names, roles)):
-    x = x0 + i * (bw + gap)
-    box(s, x, by, bw, bh, [n, r], 10 if len(n) < 12 else 9.5, fill=SHADE if n == 'Turn_Control' else WHITE)
-    D.arrow(s, [(x + bw * 0.3, busy - 0.05), (x + bw * 0.3, by + bh)])            # reads SYS_BUS
-    D.arrow(s, [(x + bw * 0.7, by + bh), (x + bw * 0.7, busy - 0.05)])            # writes its bus
-lab(s, x0 - 0.1, busy + 0.08, 4.0, '↑ 읽기: SYS_BUS     ↓ 쓰기: <상자>_bus', 9.5, GREY)
-D.arrow(s, [(0.15, by - 0.25), (x0 + 0.3, by - 0.25), (x0 + 0.3, by)]); lab(s, 0.1, by - 0.5, 1.4, 'sensors [32]', 9.5, INK, MONO)
-D.arrow(s, [(x0 + 0.9, by), (x0 + 0.9, by - 0.25), (x0 + 1.75, by - 0.25)]); lab(s, x0 + 1.8, by - 0.37, 2.2, 'pwm, stage (20 Hz)', 9.5, INK, MONO)
-D.table(s, [['상자', '주 입력', '주 출력', '핵심 연산'],
-            ['ZK_Input_PF', 'ZK x y z, 속도, 쿼터니언, v_cmd_sc(지연)', 'p1_ctl, p2_ctl, yaw, u, rate_ctrl, zk_gstate', '게이트, 위치 필터, 비틀림 heading, 태그 오프셋'],
-            ['Guards', 'zk_gstate, ori_age, abs_ok, mission_done', 'ig_ready, pwm_hold, vel_ok', 'READY 래치, PWM 중립 조건'],
-            ['Mission_Chart', 'p_ctl, yaw, ready, dist_2, th_err_2, tc_exit_ok', '모드 4 개, WP1, WP2, wp_idx, V_cmd', 'Stateflow, 웨이포인트 관리, 명령 Merge'],
-            ['Line_Tracking', 'WP1, WP2, p_ctl, yaw, time, t_state4_start', 'v_cmd, k_w·ω_cmd, dist_to_WP2', '시간 기반 토끼 추종'],
-            ['Turn_Control', 'k_w·ω_cmd, k_w·ω_f, th_err, rate_ctrl, pwm_hold', 'tc_W, th_err_2, tc_exit_ok, turn_timeout', 'PID3 (I1), 회전 목표 (I2), turn_ctrl'],
-            ['Speed_Loop', 'v_cmd, u, w_meas, vel_ok, turn_or_stop', 'V (speed_control), v_cmd_sc, W_cmd', '명령 평활, PI + FF, 요율 LPF'],
-            ['PWM_Out', 'V, W, pwm_hold', 'left_out, right_out', '회전 우선 배분, 데드밴드 보상'],
-            ['XY_PenCtrl', 'p_tag, yaw, mode, WP1, WP2, wp_idx', 's_cmd [mm]', '직선 위 수선의 발 → 스테이지 변위']],
-        0.45, 3.75, 12.43, [1.55, 3.9, 3.7, 3.3], 10, 0.355)
+# ---------------------------------------------------------------- I-3 nomenclature
+s = D.slide('기호 정의', '본 자료 전체에서 같은 기호를 같은 의미로 사용함', ['Nomenclature'])
+L = [['기호', '의미', '단위'],
+     [r'$\mathbf{p}=[p_1,\,p_2]^{\top}$', '회전중심 위치 (관성 좌표계)', 'm'],
+     [r'$\mathbf{z},\ \mathbf{v}_{z}$', 'ZeroKey 태그 위치·속도 측정', 'm, m/s'],
+     [r'$\hat{\mathbf{p}}_t$', '태그 위치 추정값', 'm'],
+     [r'$\psi,\ \omega$', 'heading, 요 각속도', 'rad, rad/s'],
+     [r'$\omega_m,\ \omega_f,\ \omega_c$', '요 각속도 측정·필터·명령', 'rad/s'],
+     [r'$u,\ v_c,\ v_s$', '전진 속도 측정·명령·평활 명령', 'm/s'],
+     [r'$V,\ W$', '전진·조향 구동량 (0.5 = PWM 진폭 전부)', '–'],
+     [r'$T_s,\ T_z$', '제어 주기, 측정 주기', 's']]
+R_ = [['기호', '의미', '단위'],
+      [r'$\mathbf{w}_1,\ \mathbf{w}_2$', '현재 구간 시작·끝 웨이포인트', 'm'],
+      [r'$\mathbf{d}=[d_1,\,d_2]^{\top}$', '구간 벡터, 관성 좌표 성분', 'm'],
+      [r'$\psi_P,\ \psi_{ff}$', '경로각, crab 각 피드포워드', 'rad'],
+      [r'$\mathbf{t},\ \mathbf{n}$', '경로 접선·법선 단위벡터', '–'],
+      [r'$\mathbf{p}_r,\ v_{ref}$', '가상 기준점, 기준 속도', 'm, m/s'],
+      [r'$e_x,\ e_y,\ e_\psi$', '차체 좌표 전·횡 오차, heading 오차', 'm, rad'],
+      [r'$\mathbf{r}_t,\ \mathbf{r}_s$', '태그·펜 장착 위치 (차체 좌표)', 'm'],
+      [r'$k_w$', '궤도 중심 간 거리의 절반', 'm']]
+D.symtable(s, L, 0.45, 1.4, 6.1, [2.2, 2.9, 1.0], 11.5, 0.5)
+D.symtable(s, R_, 6.78, 1.4, 6.1, [2.2, 2.9, 1.0], 11.5, 0.5)
+bullets(s, ['연산자: 각도 정규화와 포화 함수를 다음과 같이 정의함'], 0.45, 6.15, 12.43, 11.5)
+eqn(s, r'\mathrm{wrap}(a)=\mathrm{atan2}(\sin a,\,\cos a),\qquad \mathrm{sat}_{[a,\,b]}(x)=\min\left(b,\,\max(a,\,x)\right),\qquad \mathrm{sat}_c(x)=\mathrm{sat}_{[-c,\,c]}(x)',
+    0.45, 6.5, 12.43, 1.3)
 
-# =============================================================== A4 equation chain
-s = D.slide('측정에서 PWM 까지: 식 사슬', '한 제어 주기(0.01 s)에 계산되는 8 개 식', ['ZK → PWM'],
-            note='전체 파이프라인을 8 개 식으로 요약함. 각 식의 세부는 B 부와 C 부의 해당 슬라이드에 있음.')
-chain = [(r'\mathbf{p}_{raw}=\begin{bmatrix}z_{zk}\\ x_{zk}\end{bmatrix},\qquad \dot{\mathbf{p}}=\begin{bmatrix}\dot z_{zk}\\ \dot x_{zk}\end{bmatrix}', 'ZK_gate, plane_project', '게이트 통과 표본 유지, 제어기 평면 투영'),
-         (r'\hat{\mathbf{p}}_{k+1}=\hat{\mathbf{p}}_k+T_s\,\dot{\mathbf{p}}\,[\,|v_{s,k-1}|\ge v_h\,],\qquad \hat{\mathbf{p}}\leftarrow\hat{\mathbf{p}}+\frac{T_{zk}}{\tau}\left(\mathbf{p}_{raw}-\hat{\mathbf{p}}\right)', 'PF_filter', '속도 적분 예측, 새 표본에서 보정 (|ν| < g)'),
-         (r'\psi=\mathrm{wrap}(\theta_0+\Delta\psi_{bz}),\quad \Delta\psi_{bz}=2\ \mathrm{atan2}(q_{r,z},q_{r,w}),\quad \mathbf{q}_r=\mathbf{q}_0^{*}\otimes\mathbf{q},\quad \omega_m=\mathrm{LPF}_{\tau_r}\left(\frac{\Delta\psi}{\Delta t}\right)', 'heading_src', '쿼터니언 비틀림 heading, 요율'),
-         (r'\mathbf{p}_c=\hat{\mathbf{p}}-R(\psi)\,\mathbf{r}_{tag}', 'tag_offset', '태그 → 회전중심'),
-         (r'\mathbf{p}_r=\mathbf{w}_1+\min(V_rt_L,\,L)\,\mathbf{t},\quad \begin{bmatrix}e_x\\ e_y\end{bmatrix}=R(\psi)^{\top}(\mathbf{p}_r-\mathbf{p}_c),\quad e_\theta=\mathrm{wrap}(\psi_{line}+\psi_{ff}-\psi)', 'Line_Tracking', '토끼 위치, 차체 좌표 오차'),
-         (r'v_{cmd}=v_r\cos e_\theta+K_x\,\mathrm{sat}_{e_{max}}(e_x),\qquad \omega_{cmd}=K_ye_y+K_\theta\sin e_\theta', 'Line_Tracking', '유도 법칙'),
-         (r'W=\mathrm{sat}_{0.5}\left(K_Pe_\omega+K_IT_s\sum e_\omega\right),\quad e_\omega=k_w\left(\mathrm{sat}(\omega_{cmd})-\mathrm{LPF}_{f_c}(\omega_m)\right),\quad V=\mathrm{sat}\left(K_{FF}v_s+K_p(v_s-u)+x_i\right)', 'PID3, Speed_Loop', '요율 PI (I1), 속도 PI + FF'),
-         (r'L=T-S,\ \ R=T+S,\ \ T=\frac{V}{0.5}P_e,\ \ S=\frac{W}{0.5}P_e,\qquad \mathrm{PWM}_L=1500+L+d_L,\ \ \mathrm{PWM}_R=1500-(R+d_R)', 'calc_pwm_v2', '배분, 데드밴드 보상')]
-y = 1.32; rh = 0.68
-for i, (src, blk, desc) in enumerate(chain, 1):
-    lab(s, 0.45, y + 0.2, 0.45, '(%d)' % i, 12, BLUE, SERIF)
-    png, ww, hh = tex(src)
-    sc = min(1.45, 9.0 / (ww / 72), (rh - 0.06) / (hh / 72))
-    D.eq(s, src, 0.95, y + (rh - hh / 72 * sc) / 2, sc)
-    lab(s, 10.15, y + 0.1, 2.75, blk, 10, INK, MONO)
-    lab(s, 10.15, y + 0.33, 2.75, desc, 9.5, GREY)
-    if i < len(chain):
-        D.rect(s, 0.45, y + rh + 0.005, 12.43, 0.006, fill=RULE)
-    y += rh + 0.01
+# ---------------------------------------------------------------- I-4 architecture
+s = D.slide('제어 구조', '측정에서 궤도 PWM 까지 한 제어 주기 안의 신호 흐름', ['Architecture'],
+            note='윗줄은 추정, 아랫줄은 감시·유도·제어·배분. 펜 스테이지 보정은 로봇 제어와 독립인 가지임.')
+yt, hb = 1.65, 0.95
+X = [0.5, 2.95, 5.45, 8.0, 10.6]
+blk(s, X[0], yt, 1.85, hb, 'ZeroKey 측위', r'\mathbf{z},\ \mathbf{v}_z,\ \mathbf{q}')
+blk(s, X[1], yt, 1.95, hb, '측정 유효성 검사', r'\mathrm{Alg.\ 1}')
+blk(s, X[2], yt, 2.0, hb, '위치 추정기', r'\mathrm{Alg.\ 2}', shade=True)
+blk(s, X[3], yt, 2.05, hb, '회전중심 변환', r'\mathbf{p}=\hat{\mathbf{p}}_t-R(\psi)\mathbf{r}_t')
+blk(s, X[4], yt, 2.2, hb, '펜 스테이지 보정', r'\mathrm{Alg.\ 10}')
+blk(s, X[2], yt + 1.35, 2.0, 0.8, 'heading 추정', r'\mathrm{Alg.\ 3}', shade=True)
+for a, b in ((X[0] + 1.85, X[1]), (X[1] + 1.95, X[2]), (X[2] + 2.0, X[3])):
+    D.arrow(s, [(a, yt + hb / 2), (b, yt + hb / 2)])
+D.arrow(s, [(X[1] + 0.97, yt + hb), (X[1] + 0.97, yt + 1.75), (X[2], yt + 1.75)])
+D.arrow(s, [(X[2] + 2.0, yt + 1.75), (X[3] + 0.6, yt + 1.75), (X[3] + 0.6, yt + hb)])
+D.arrow(s, [(X[3] + 2.05, yt + 0.25), (X[4], yt + 0.25)])
+D.lbl(s, r'\hat{\mathbf{p}}_t', X[2] + 2.25, yt + 0.28, 0.95); D.lbl(s, r'\psi,\ \omega_m', X[2] + 2.3, yt + 1.58, 0.95)
+D.lbl(s, r'\mathbf{s}_{cmd}', X[4] + 1.1, yt + hb + 0.25, 0.95)
+D.arrow(s, [(X[4] + 1.1, yt + hb), (X[4] + 1.1, yt + hb + 0.1)], head=False)
+yb2 = 4.35
+C = [0.5, 2.95, 5.45, 8.0, 10.6]
+blk(s, C[0], yb2, 1.85, hb, '안전 감시', r'\mathrm{Alg.\ 4}')
+blk(s, C[1], yb2, 1.95, hb, '미션 상태기계', r'\mathrm{Stateflow}', shade=True)
+blk(s, C[2], yb2, 2.0, hb, '유도', r'\mathrm{Alg.\ 5,\ 6}')
+blk(s, C[3], yb2, 2.05, hb, '요 각속도 PI · 속도 PI+FF', r'\mathrm{Alg.\ 7,\ 8}', size=11)
+blk(s, C[4], yb2, 2.2, hb, '궤도 PWM 배분', r'\mathrm{Alg.\ 9}')
+for a, b in ((C[0] + 1.85, C[1]), (C[1] + 1.95, C[2]), (C[2] + 2.0, C[3]), (C[3] + 2.05, C[4])):
+    D.arrow(s, [(a, yb2 + hb / 2), (b, yb2 + hb / 2)])
+D.arrow(s, [(X[3] + 1.4, yt + hb), (X[3] + 1.4, 3.98), (C[2] + 1.55, 3.98), (C[2] + 1.55, yb2)])
+D.lbl(s, r'\mathbf{p},\ \psi', X[3] + 1.5, 3.2, 0.95, 'l')
+D.lbl(s, r'\mathrm{mode}', C[1] + 2.25, yb2 + 0.25, 0.85); D.lbl(s, r'(v_c,\,\omega_c)', C[2] + 2.3, yb2 + 0.22, 0.85)
+D.lbl(s, r'(V,\,W)', C[3] + 2.33, yb2 + 0.22, 0.85)
+D.arrow(s, [(C[4] + 1.1, yb2 + hb), (C[4] + 1.1, yb2 + 1.45)]); D.lbl(s, r'\mathrm{PWM}_L,\ \mathrm{PWM}_R', C[4] + 1.25, yb2 + 1.25, 0.9, 'l')
+blk(s, 5.45, 6.05, 4.6, 0.6, '로봇 (궤도 구동부)  ·  XY 스테이지', None)
+D.arrow(s, [(C[4] + 1.1, yb2 + 1.45), (C[4] + 1.1, 6.35), (10.05, 6.35)])
+D.arrow(s, [(5.45, 6.35), (0.25, 6.35), (0.25, yt + hb / 2), (X[0], yt + hb / 2)])
+note(s, 0.35, 6.42, 4.9, '측정 (벽면 운동 → ZeroKey 측위)', 10)
+note(s, 0.5, 1.28, 6.0, '추정', 11); note(s, 0.5, 3.98, 4.0, '감시 · 유도 · 제어 · 배분', 11)
 
-# =============================================================== A5 mode state machine
-s = D.slide('모드 상태기계 (Mission_Chart)', 'Stateflow: 활성 모드 하나가 (v, k_w ω) 명령을 정하고 cmd_merge 가 선택', ['Stateflow'],
-            note='모드 전이 조건은 모두 Unit Delay 를 거친 신호로 판정함. 기본 WP 2 개일 때 Turning 과 Line 을 두 번씩 거침.')
-yb, hb = 1.85, 0.7
-st = [('Wait_Ready', 0.5, 1.75), ('Goto_Start_Position', 2.95, 2.25), ('Turning_Straight', 5.95, 1.95), ('Line_Tracking', 8.85, 1.75)]
-for n, x, w in st:
-    box(s, x, yb, w, hb, n, 11, fill=SHADE if n == 'Turning_Straight' else WHITE)
-box(s, 11.3, yb, 1.5, hb, 'Stop_Destination', 10)
-jx, jy = 11.0, yb + hb + 0.75
-D.rect(s, jx - 0.1, jy - 0.1, 0.2, 0.2, fill=WHITE, line=INK, lw=1, shape=MSO_SHAPE.OVAL); lab(s, jx - 0.06, jy + 0.12, 0.3, 'J', 10, INK, SERIF)
-ym = yb + hb / 2
-D.arrow(s, [(0.15, ym), (0.5, ym)])
-D.arrow(s, [(2.25, ym), (2.95, ym)]); D.arrow(s, [(5.2, ym), (5.95, ym)]); D.arrow(s, [(7.9, ym), (8.85, ym)])
-D.arrow(s, [(10.6, yb + hb), (10.6, jy), (jx - 0.1, jy)], head=True)
-D.arrow(s, [(jx + 0.1, jy), (12.05, jy), (12.05, yb + hb)])
-D.arrow(s, [(jx, jy + 0.1), (jx, jy + 0.55), (6.9, jy + 0.55), (6.9, yb + hb)])
-lab(s, 2.48, ym - 0.32, 0.4, '①', 11, BLUE); lab(s, 5.45, ym - 0.32, 0.4, '②', 11, BLUE); lab(s, 8.25, ym - 0.32, 0.4, '③', 11, BLUE)
-lab(s, 10.3, jy - 0.55, 0.4, '④', 11, BLUE); lab(s, 7.1, jy + 0.6, 1.4, '⑤ wp_idx ≤ n', 10, INK); lab(s, 11.35, jy + 0.12, 1.5, '⑥ wp_idx > n', 10, INK)
-D.table(s, [['', '전이', '조건 (차트 입력은 모두 Unit Delay 경유)', '동작'],
-            ['①', 'Wait_Ready → Goto', 'ready > 0.5 ∧ armed > 0.5', 'wp_idx = 1'],
-            ['②', 'Goto → Turning', 'dist_to_WP1 < 0.015 m', '시작점 = p_start 이므로 거의 즉시 통과'],
-            ['③', 'Turning → Line', 'after(1.0 s) ∧ duration(|th_err| < 2° ∧ exit_ok) > 0.3 s', 'exit 에서 t_state4_start = time'],
-            ['④', 'Line → J', 'dist_to_WP2 = s_rem < 0.015 m', 'wp_idx = wp_idx + 1'],
-            ['⑤ / ⑥', 'J → Turning / Stop', 'wp_idx ≤ num_wps / wp_idx > num_wps', 'Stop: 명령 0, mission_done → PWM 중립, 2 s 뒤 정지']],
-        0.45, 4.15, 12.43, [0.8, 2.3, 5.4, 3.9], 11, 0.38)
-D.flow(s, [B('실제 순서(WP 2 개): Wait → Goto → Turning(시작점→WP1) → Line(시작점→WP1, 펜 정지) → Turning(WP1→WP2) → Line(WP1→WP2, 펜 보정) → Stop')],
-       y=6.55, size=11.5, bottom=6.95)
+# ---------------------------------------------------------------- I-5 Stateflow
+s = D.slide('미션 상태기계 (Stateflow)', '활성 상태 하나가 유도 법칙을 선택하고 구간 번호를 관리함', ['Stateflow'],
+            note='Simulink 모델의 Stateflow 차트를 그대로 내보낸 그림임. 전이 조건의 입력은 모두 1 스텝 지연을 거침.')
+D.img(s, os.path.join(FIGD, 'stateflow_chart.png'), 0.45, 1.3, 6.2, 5.55)
+cap(s, 0.45, 6.85, 6.2, 'Simulink 모델의 미션 차트 (오프스크린 내보내기)')
+D.symtable(s, [['전이', '조건', '동작'],
+               ['대기 → 시작점 접근', r'$\mathrm{ready}\wedge\mathrm{armed}$', '구간 번호 1'],
+               ['시작점 접근 → 선회', r'$\|\mathbf{w}_1-\mathbf{p}\|<\epsilon_w$', '–'],
+               ['선회 → 직선 추종', r'$t_{st}\ge1\,\mathrm{s}\ \wedge\ |e_\psi|<2^\circ\,\mathrm{for}\ 0.3\,\mathrm{s}$', '구간 시작 시각 기록'],
+               ['직선 추종 → 분기', r'$s_{rem}<\epsilon_w$', '구간 번호 증가'],
+               ['분기 → 선회', r'$i\le n$', '다음 구간'],
+               ['분기 → 정지', r'$i>n$', '명령 0, 구동 중립']],
+            6.85, 1.35, 6.03, [1.75, 2.95, 1.33], 10.5, 0.48)
+bullets(s, ['선회 종료 조건에는 제자리 선회 상태기계의 정지 판정 (요 각속도 2°/s 미만) 이 함께 들어감',
+            '도달 반경 15 mm. 웨이포인트 2 개일 때 선회와 직선 추종을 두 번씩 거친 뒤 정지',
+            '각 상태의 출력은 하나의 명령 벡터로 병합되어 제어 블록에 전달됨'], 6.85, 4.85, 6.03, 11.5)
 
-# =============================================================== PART B
-D.section('Part B', '추정\nZK_Input_PF', ['ZK 게이트 상태기계', '위치 필터 (예측·보정)', '쿼터니언 비틀림 heading', '태그 → 회전중심'],
-          pic=os.path.join(IMG10, 'improved_sim__Controller__ZK_Input_PF.png'), note='B 부는 ZeroKey 측정에서 제어용 위치·heading·요율을 만드는 과정임.')
+# =============================================================== PART II
+D.section('Part II', '상태 추정', ['측정 유효성 검사', '위치 추정기 (상보 필터)', 'heading 추정', '회전중심 변환'],
+          pic=os.path.join(FIGD, 'pf_result.png'))
 
-# =============================================================== B1 ZK gate
-s = D.slide('ZK_gate: 표본 검출·스텝 게이트·재획득', '새 표본 = 헤더 스탬프 변화, 상태 gstate 0–4', ['ZK_Input_PF'],
-            note='기본 test 프리셋에서는 스텝 게이트가 로그 전용이고 벽 수직 좌표 띠 밖 표본만 버림. 실제 이상치 제거는 위치 필터의 혁신 게이트가 담당함.')
-eqs(s, [E(r'\mathbf{p}_{pred}=\mathbf{p}_{lv}+\mathbf{v}_{lv}\,\Delta t,\qquad \Delta t=\max(\Delta t_{min},\ s-s_{lv})'),
-        E(r'r_1:\ \|\mathbf{p}-\mathbf{p}_{pred}\|>g_p,\qquad r_2:\ \frac{\|\mathbf{p}-\mathbf{p}_{lv}\|}{\Delta t}>g_v,\qquad r_4:\ y_{zk}\notin[y_{min},\,y_{max}]')],
-    0.45, 1.3, 7.0, 2.55, scale=1.5)
-# gate state machine (right top)
-gx = 7.75; gy = 1.45
-box(s, gx, gy, 1.15, 0.45, 'NO_DATA', 9.5); box(s, gx + 1.65, gy, 1.15, 0.45, 'ACQUIRE', 9.5); box(s, gx + 3.3, gy, 1.15, 0.45, 'TRACK', 9.5, fill=SHADE)
-box(s, gx + 1.65, gy + 1.0, 1.15, 0.45, 'STALE', 9.5); box(s, gx + 3.3, gy + 1.0, 1.15, 0.45, 'FAULT', 9.5)
-D.arrow(s, [(gx + 1.15, gy + 0.22), (gx + 1.65, gy + 0.22)]); D.arrow(s, [(gx + 2.8, gy + 0.22), (gx + 3.3, gy + 0.22)])
-D.arrow(s, [(gx + 3.6, gy + 0.45), (gx + 3.6, gy + 0.72), (gx + 2.55, gy + 0.72), (gx + 2.55, gy + 1.0)])
-D.arrow(s, [(gx + 1.95, gy + 1.0), (gx + 1.95, gy + 0.45)])
-D.arrow(s, [(gx + 2.8, gy + 1.22), (gx + 3.3, gy + 1.22)])
-lab(s, gx + 1.02, gy - 0.25, 0.8, 'side_ok', 8.5, GREY, MONO); lab(s, gx + 2.85, gy - 0.25, 0.8, 'acq_T', 8.5, GREY, MONO)
-lab(s, gx + 3.68, gy + 0.6, 1.3, 't − t_lv > stale_T', 8.5, GREY, MONO); lab(s, gx + 1.1, gy + 0.62, 0.8, '재획득', 8.5, GREY)
-lab(s, gx + 2.78, gy + 1.47, 1.0, 'fault ≠ 0', 8.5, GREY, MONO)
-D.table(s, [['기호', '의미', '값'],
-            ['p_lv, v_lv, s_lv', '마지막 채택 표본 위치·속도·스탬프', '–'],
-            ['g_p / g_v', 'gate_pos / gate_v', '0.03 m / 0.5 m/s'],
-            ['∆t_min', 'dt_min', '0.04 s'],
-            ['[y_min, y_max]', '벽 수직 좌표 띠 side_min/max', '[0, 0.4] m'],
-            ['gate_stop', '1 표본 거부, 0 로그 전용', '0 (test)'],
-            ['stale_T / ok_T', 'STALE 판정 / TRACK 진입', '3.0 s / 1.0 s']],
-        0.45, 3.3, 5.6, [1.5, 2.7, 1.4], 10.5, 0.33)
-code(s, 6.25, 3.3, 6.63, 3.6,
-     ['every 0.01 s:',
-      '  if new stamp:',
-      '    side_ok = side_min <= y <= side_max',
-      '    NO_DATA  : side_ok -> accept, st = ACQUIRE',
-      '    ACQ/TRACK: flags r1,r2,r4',
-      '               gate_stop ? accept iff flags == 0',
-      '                         : accept iff side_ok',
-      '    STALE    : plausible = |p-p_lv| <= reacq_pos0',
-      '                           + reacq_vel*(t - t_lv)',
-      '               side_ok && (plausible || !gate_stop)',
-      '                 -> accept, st = ACQUIRE',
-      '               jump > reacq_fault -> fault_code = 2',
-      '    if accept: p_lv, v_lv, s_lv, t_lv <- sample',
-      '  ACQUIRE for acq_T -> TRACK',
-      '  (ACQ|TRACK) && t - t_lv > stale_T -> STALE',
-      '  output p_lv, v_lv (zero before first sample)'], 9.5)
-D.flow(s, [B('test 프리셋: 스텝 게이트 로그 전용, 띠 밖 표본만 버림. 이상치 제거는 PF 혁신 게이트가 담당')], y=5.85, w=5.6, size=11, bottom=6.9)
+# ---------------------------------------------------------------- II-1 gate
+s = D.slide('측정 유효성 검사', '새 표본의 판정, 이상 표본의 기각, 측정 중단 뒤 재획득', ['Measurement gate'],
+            note='기본 시험 설정에서는 스텝 검사가 기록 전용이고 벽 수직 거리 범위를 벗어난 표본만 버림. 실제 이상치 제거는 위치 추정기의 혁신 게이트가 담당함.')
+y = eqs(s, [r'\mathbf{p}_{pred}=\mathbf{z}_{a}+\mathbf{v}_{a}\,\Delta t,\qquad \Delta t=\max\left(\Delta t_{min},\ t_k-t_a\right)',
+            r'r_1:\ \|\mathbf{z}_k-\mathbf{p}_{pred}\|>g_p,\qquad r_2:\ \frac{\|\mathbf{z}_k-\mathbf{z}_a\|}{\Delta t}>g_v,\qquad r_3:\ n_{zk}\notin[n_{min},\,n_{max}]'],
+        0.45, 1.35, 6.4, 0.12, 1.4)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$\mathbf{z}_a,\ \mathbf{v}_a,\ t_a$', '마지막 채택 표본의 위치·속도·시각', '–'],
+               [r'$g_p,\ g_v$', '위치·속도 문턱', '0.03 m, 0.5 m/s'],
+               [r'$\Delta t_{min}$', '표본 간격 하한', '0.04 s'],
+               [r'$n_{zk}$', '벽 수직 방향 측정 (허용 범위)', '0 – 0.4 m'],
+               [r'$T_{acq},\ T_{stale}$', '추적 진입 시간, 중단 판정 시간', '1.0 s, 3.0 s']],
+            0.45, y + 0.05, 6.4, [1.7, 3.1, 1.6], 10.5, 0.4)
+bullets(s, ['상태: 무측정 → 획득 → 추적, 측정 중단 시 정체, 재획득 위치 급변 시 고장',
+            '시험 설정에서는 스텝 검사를 기록에만 사용하고 범위 밖 표본만 기각'], 0.45, y + 2.6, 6.4, 11.5)
+D.alg(s, 'alg1', 1, 'Measurement validation (every $T_s$)',
+      [r'\Require stamped sample $(\mathbf{z}_k,\mathbf{v}_{z,k},t_k)$, state $g\in\{$NoData, Acquire, Track, Stale$\}$',
+       r'\If{a new stamp has arrived}',
+       r'  \State $b\gets[\,n_{min}\le n_{zk}\le n_{max}\,]$',
+       r'  \If{$g=$ NoData} \State accept if $b$; $g\gets$ Acquire',
+       r'  \ElsIf{$g\in\{$Acquire, Track$\}$} \State accept if $b$ (and $\neg r_1\wedge\neg r_2$ when the step check is enabled)',
+       r'  \ElsIf{$g=$ Stale} \State accept if $b$ and the jump is plausible; $g\gets$ Acquire',
+       r'  \State fault if the re-acquisition jump is too large',
+       r'  \EndIf',
+       r'  \If{accepted} $(\mathbf{z}_a,\mathbf{v}_a,t_a)\gets(\mathbf{z}_k,\mathbf{v}_{z,k},t_k)$ \EndIf',
+       r'\EndIf',
+       r'\If{$g=$ Acquire for $T_{acq}$} $g\gets$ Track \EndIf',
+       r'\If{$g\in\{$Acquire, Track$\}$ and $t-t_a>T_{stale}$} $g\gets$ Stale \EndIf',
+       r'\Ensure held sample $(\mathbf{z}_a,\mathbf{v}_a)$, state $g$'],
+      7.05, 1.35, 5.83, 5.5)
 
-# =============================================================== B2 position filter
-s = D.slide('PF_filter: 위치 추정기 (예측·보정)', 'ZK 톱니파 오차(1–2 s 마다 되돌아가는 표류)를 속도 적분 + 느린 위치 보정으로 억제', ['ZK_Input_PF'],
-            note='매 스텝 속도를 적분해 예측하고, 새 ZK 표본이 오면 시정수 4 s 로 천천히 위치 쪽으로 보정함. 정지·회전 중에는 예측을 끄고 보정만 함.')
-eqs(s, [H_('예측 (매 0.01 s)'),
-        E(r'\mathbf{v}_w=\begin{cases}\dot{\mathbf{p}} & t_{st}\le t_{vs}\\ s_u\,\mathbf{f}(\psi) & t_{vs}<t_{st}\le t_{vs}+t_{fb}\\ \mathbf{0} & h_{pf}=1\ \text{or otherwise}\end{cases},\qquad \hat{\mathbf{p}}\leftarrow\hat{\mathbf{p}}+T_s\,\mathbf{v}_w,\qquad h_{pf}=\left[\,|v_s(k-1)|<v_h\,\right]'),
-        H_('보정 (새 ZK 표본)'),
-        E(r'\boldsymbol{\nu}=\mathbf{p}_{raw}-\hat{\mathbf{p}},\quad \alpha=\frac{T_{zk}}{\tau},\qquad \hat{\mathbf{p}}\leftarrow\begin{cases}\mathbf{p}_{raw} & \|\boldsymbol{\nu}\|>d_{reset}\\ \hat{\mathbf{p}}+\min(1,\,k_{rc}\alpha)\,\boldsymbol{\nu} & \text{reconverging}\\ \hat{\mathbf{p}}+\alpha\,\boldsymbol{\nu} & \|\boldsymbol{\nu}\|<g\\ \hat{\mathbf{p}} & \text{rejected}\end{cases}')],
-    0.45, 1.3, 7.3, 4.25, scale=1.45)
-code(s, 0.45, 4.3, 7.3, 2.6,
-     ['every 0.01 s:',
-      '  first valid sample: p_hat = p_raw',
-      '  t_st = time since ZK velocity last changed',
-      '  v_w = t_st<=0.3 ? p_dot : t_st<=2.3 ? s_u*f(yaw) : 0',
-      '  if |v_cmd_sc(k-1)| < 0.01: v_w = 0      # h_pf, hold',
-      '  p_hat += Ts*v_w                         # prediction',
-      '  if new ZK sample:  nu = p_raw - p_hat',
-      '    |nu| > 0.5   -> p_hat = p_raw         # reset',
-      '    reconverging -> p_hat += min(1, 8*alpha)*nu',
-      '    |nu| < 0.15  -> p_hat += alpha*nu     # alpha = 0.0125',
-      '    else reject; rejected > 2 s -> reconverging',
-      '  p_tag = use_pos_filter ? p_hat : p_raw  # PF_Switch, 1'], 9.5)
-D.table(s, [['기호', '의미', '값'],
-            ['t_st', 'ZK 속도 값이 변하지 않은 시간', '–'],
-            ['t_vs / t_fb', 't_v_stale / 추측항법 허용', '0.3 s / 2.0 s'],
-            ['s_u', '마지막 정상 표본의 차체축 속력', 'ṗᵀf(ψ)'],
-            ['T_zk, τ', 'Ts_zk, pf.tau', '0.05 s, 4.0 s'],
-            ['α', '보정 이득 T_zk/τ', '0.0125'],
-            ['d_reset / g', 'reset_dist / pf.gate', '0.5 m / 0.15 m'],
-            ['k_rc', 'k_reconverge', '8'],
-            ['t_reject_max', '연속 거부 → 재수렴', '2.0 s'],
-            ['v_s(k−1), v_h', '1 스텝 지연 v_cmd_sc, pf_hold_vmin', '0.01 m/s']],
-        7.95, 1.35, 4.93, [1.25, 2.4, 1.3], 10.5, 0.36)
-D.flow(s, [B('h_pf = 1: Turning(모서리 유지 명령이 작을 때)·Stop·대기 중 예측 정지, 보정만 수행'),
-           B('ZK 속도(/zerokey/vel)를 그대로 사용. 위치 차분 속도 vdp_* 는 로그 전용')], x=7.95, y=5.1, w=4.93, size=11, bottom=6.9)
+# ---------------------------------------------------------------- II-2 estimator principle
+s = D.slide('위치 추정기의 원리: 고정 이득 상보 필터', '정확한 속도를 적분하고, 표류하는 위치 측정은 느리게만 반영함', ['Position estimator'],
+            note='칼만 필터도 파티클 필터도 아님. 속도 적분(고주파 경로)과 위치 측정(저주파 경로)을 시정수 4 s 로 섞는 상보 필터이며, 공분산을 갱신하지 않는 정상상태 칼만 필터와 같은 구조임.')
+bullets(s, [('h', '측정의 특성'),
+            'ZeroKey 위치: 1–2 s 동안 서서히 표류한 뒤 초음파 재정렬 순간 되돌아가는 톱니파 오차',
+            'ZeroKey 속도: 톱니파 성분이 거의 없어 단기 적분에 적합',
+            ('h', '추정 방법'),
+            '매 제어 주기 속도 적분으로 예측, 새 위치 표본마다 혁신의 일정 비율만 보정',
+            '칼만 필터·파티클 필터가 아닌 고정 이득 관측기. 공분산 갱신이 없는 정상상태 칼만 필터와 같은 구조'],
+        0.45, 1.3, 6.3, 12.5, 4.3)
+y = eqs(s, [r'\dot{\hat{\mathbf{p}}}_t=\mathbf{v}_z+\frac{1}{\tau}\left(\mathbf{z}-\hat{\mathbf{p}}_t\right)',
+            r'\hat{P}_t(s)=\underbrace{\frac{1}{\tau s+1}}_{\mathrm{low\ pass}}Z(s)+\underbrace{\frac{\tau s}{\tau s+1}}_{\mathrm{high\ pass}}\frac{V_z(s)}{s}',
+            r'f_c=\frac{1}{2\pi\tau}=0.04\ \mathrm{Hz}\quad(\tau=4\ \mathrm{s})'],
+        0.45, 4.35, 6.3, 0.1, 1.35)
+# filter block diagram (right)
+yy = 1.75
+D.lbl(s, r'\mathbf{v}_z', 7.0, yy + 0.35, 1.0, 'l', 'c'); D.arrow(s, [(7.35, yy + 0.35), (8.35, yy + 0.35)])
+D.sumj(s, 8.5, yy + 0.35, signs='++')
+D.arrow(s, [(8.63, yy + 0.35), (9.25, yy + 0.35)])
+D.block(s, 9.25, yy, 0.85, 0.7, None, r'\frac{1}{s}', sc=1.1)
+D.arrow(s, [(10.1, yy + 0.35), (12.6, yy + 0.35)]); D.lbl(s, r'\hat{\mathbf{p}}_t', 12.65, yy + 0.35, 1.0, 'l', 'c')
+D.arrow(s, [(11.3, yy + 0.35), (11.3, yy + 2.25), (10.5, yy + 2.25), (10.5, yy + 1.98)], head=True)
+D.lbl(s, r'\mathbf{z}', 7.0, yy + 1.85, 1.0, 'l', 'c'); D.arrow(s, [(7.35, yy + 1.85), (10.37, yy + 1.85)])
+D.sumj(s, 10.5, yy + 1.85, signs='+-')
+D.arrow(s, [(10.5, yy + 1.72), (10.5, yy + 1.45), (9.7, yy + 1.45), (9.7, yy + 1.2)])
+D.block(s, 9.3, yy + 0.85, 0.8, 0.35, None, r'\frac{1}{\tau}', sc=0.85)
+D.arrow(s, [(9.3, yy + 1.02), (8.5, yy + 1.02), (8.5, yy + 0.48)])
+D.lbl(s, r'\boldsymbol{\nu}=\mathbf{z}-\hat{\mathbf{p}}_t', 10.75, yy + 1.4, 0.9, 'l', 'c')
+cap(s, 7.0, yy + 2.4, 5.88, '연속시간 등가 블록도: 속도 경로(고역)와 위치 경로(저역)의 합')
+D.table(s, [['방법', '상태·공분산', '본 추정기와의 차이'],
+            ['칼만 필터', '평균 + 공분산 갱신', '이득을 매 표본 계산. 본 방법은 이득 고정'],
+            ['파티클 필터', '표본 집합', '비선형·다봉 분포용. 본 문제에 불필요'],
+            ['본 추정기 (상보 필터)', '평균만', '이득 = 측정 주기 / 시정수 = 0.0125']],
+        7.0, 4.6, 5.88, [1.75, 1.55, 2.58], 10.5, 0.42)
+note(s, 7.0, 6.35, 5.88, '시정수보다 빠른 위치 변화는 속도로, 느린 표류는 위치 측정으로 따라감', 10.5)
 
-# =============================================================== B3 heading
-s = D.slide('heading_src: 쿼터니언 비틀림 heading 과 요율', 'ARM 순간의 절대 heading θ₀ + 이후 body-z 비틀림 누적. Xsens 는 제어에 쓰지 않음', ['ZK_Input_PF'],
-            note='절대 heading 은 ARM 직전 1 s 창의 원형 평균으로 한 번 정하고, 이후는 ARM 순간 쿼터니언에 대한 상대 회전의 body-z 비틀림 각을 누적함. 5 도 이상 점프는 2 표본 확인 후 받아들임.')
-eqs(s, [E(r'\theta_{abs}=\mathrm{wrap}\left(s_a\,\mathrm{atan2}(R_{32},R_{31})+c_a\right),\quad R_{31}=2(q_xq_z-q_wq_y),\quad R_{32}=2(q_yq_z+q_wq_x)'),
-        E(r'\theta_0=\mathrm{atan2}\left(\sum_{j=1}^{N_a}\sin\theta_{abs,j},\ \sum_{j=1}^{N_a}\cos\theta_{abs,j}\right)'),
-        E(r'\mathbf{q}_r=\mathbf{q}_0^{*}\otimes\mathbf{q},\qquad \delta=\mathrm{wrap}_{180}\left(s_{bz}\cdot2\ \mathrm{atan2}(q_{r,z},q_{r,w})\cdot\frac{180}{\pi}\right)'),
-        E(r'\psi=\mathrm{wrap}\left(\theta_0+a\,\frac{\pi}{180}\right),\qquad r\leftarrow r+\frac{\Delta t}{\tau_r+\Delta t}\left(\frac{\mathrm{wrap}(a-a_{old})\,\pi/180}{\Delta t}-r\right),\quad \omega_m=r'),
-        E(r'u=\dot p_1\cos\psi+\dot p_2\sin\psi,\qquad v=-\dot p_1\sin\psi+\dot p_2\cos\psi')],
-    0.45, 1.3, 7.4, 4.3, scale=1.4, gap=0.07)
-code(s, 0.45, 4.35, 7.4, 2.55,
-     ['every 0.01 s:',
-      '  theta_abs <- M3(q); push into 100-sample ring buffer',
-      '  am = circular mean of last abs_n; abs_ok = full && v <= 0.02',
-      '  if !att_valid (!(ready && armed)): have_ref = 0',
-      '  elif !have_ref: q0 = q; theta0 = am; acc = 0; r = 0  # ARM',
-      '  elif new ZK stamp:  step = wrap(tw - acc)',
-      '     |step| <= 5 deg               -> acc = tw',
-      '     pending, |tw-pend| <= 5 deg   -> > 2 confirms: acc = tw',
-      '     else                          -> hold candidate',
-      '     r <- LPF(d acc / dt)',
-      '  yaw = have_ref ? wrap(theta0 + acc) : am',
-      '  rate_ctrl = have_ref ? r : 0 ;  u, v = [p1_dot p2_dot] on yaw'], 9.2)
-D.table(s, [['기호', '의미', '값'],
-            ['s_a, c_a', '절대 heading 부호·상수 (중력-위 M3)', '−1, 2.821°'],
-            ['N_a', 'ARM 직전 창 abs_n', '100 (1.0 s)'],
-            ['q₀', 'ARM 순간 ZK 쿼터니언', '–'],
-            ['s_bz', 'body-z 비틀림 부호', '+1'],
-            ['a', '점프 필터 통과 누적 비틀림 [°]', '–'],
-            ['τ_r', '요율 LPF tau_rate_zk', '0.05 s'],
-            ['Δt', '헤더 스탬프 간격 (하한)', '≥ 0.02 s'],
-            ['점프 문턱', 'jump_deg, jump_confirm', '5°, 2 표본']],
-        8.05, 1.35, 4.83, [1.1, 2.55, 1.2], 10.5, 0.36)
-D.flow(s, [B('att_valid = ready · armed. 기준 래치 전에는 절대 heading 창 평균 am 을 출력'),
-           B('Xsens 중력 heading·자이로 바이어스, hdg_warn 은 로그·경고 전용, hdg_fault = 0')], x=8.05, y=4.75, w=4.83, size=11, bottom=6.9)
+# ---------------------------------------------------------------- II-3 estimator discrete
+s = D.slide('위치 추정기: 이산 구현', '예측 (매 0.01 s), 보정 (새 표본), 기각·재수렴 처리', ['Position estimator'],
+            note='정지·제자리 선회 중에는 예측을 멈추고 보정만 함. 2 s 동안 연속 기각되면 센서가 실제로 이동한 것으로 보고 큰 이득으로 재수렴함.')
+y = eqs(s, [r'\hat{\mathbf{p}}_t[k+1]=\hat{\mathbf{p}}_t[k]+T_s\,\mathbf{v}_w[k],\qquad \mathbf{v}_w=\begin{cases}\mathbf{v}_z & t_{z}\le T_{v}\\ \bar{u}\,\mathbf{f}(\psi) & T_{v}<t_{z}\le T_{v}+T_{fb}\\ \mathbf{0} & \mathrm{otherwise\ or\ }|v_s[k-1]|<v_h\end{cases}',
+            r'\boldsymbol{\nu}=\mathbf{z}-\hat{\mathbf{p}}_t,\qquad \hat{\mathbf{p}}_t\leftarrow\begin{cases}\mathbf{z} & \|\boldsymbol{\nu}\|>d_{r}\\ \hat{\mathbf{p}}_t+\min(1,\,k_{r}\alpha)\,\boldsymbol{\nu} & \mathrm{reconverging}\\ \hat{\mathbf{p}}_t+\alpha\,\boldsymbol{\nu} & \|\boldsymbol{\nu}\|<g\\ \hat{\mathbf{p}}_t & \mathrm{rejected}\end{cases},\qquad \alpha=\frac{T_z}{\tau}'],
+        0.45, 1.35, 6.5, 0.15, 1.3)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$t_z$', '속도 측정값이 갱신되지 않은 시간', '–'],
+               [r'$T_v,\ T_{fb}$', '속도 정체 판정, 추측항법 허용 시간', '0.3 s, 2.0 s'],
+               [r'$\bar{u}$', '마지막 정상 표본의 차체축 속력', '–'],
+               [r'$T_z,\ \tau,\ \alpha$', '측정 주기, 시정수, 보정 이득', '0.05 s, 4 s, 0.0125'],
+               [r'$g,\ d_r$', '혁신 게이트, 초기화 거리', '0.15 m, 0.5 m'],
+               [r'$k_r$', '재수렴 이득 배수 (연속 기각 2 s 후)', '8'],
+               [r'$v_h$', '예측 정지 속도 (지난 주기 평활 명령)', '0.01 m/s']],
+            0.45, y + 0.05, 6.5, [1.4, 3.4, 1.7], 10.5, 0.36)
+D.alg(s, 'alg2', 2, 'Velocity-aided position estimator',
+      [r'\Require held sample $\mathbf{z}$, velocity $\mathbf{v}_z$, heading $\psi$, previous smoothed command $v_s[k-1]$',
+       r'\State $\mathbf{v}_w\gets\mathbf{v}_z$; use $\bar u\,\mathbf{f}(\psi)$ if $\mathbf{v}_z$ is stale, $\mathbf{0}$ after $T_v+T_{fb}$',
+       r'\If{$|v_s[k-1]|<v_h$} $\mathbf{v}_w\gets\mathbf{0}$ \Comment{hold in turns and stops}\EndIf',
+       r'\State $\hat{\mathbf{p}}_t\gets\hat{\mathbf{p}}_t+T_s\mathbf{v}_w$ \Comment{prediction}',
+       r'\If{a new sample $\mathbf{z}$ has arrived}',
+       r'  \State $\boldsymbol{\nu}\gets\mathbf{z}-\hat{\mathbf{p}}_t$',
+       r'  \If{$\|\boldsymbol{\nu}\|>d_r$} $\hat{\mathbf{p}}_t\gets\mathbf{z}$ \Comment{re-initialise}',
+       r'  \ElsIf{reconverging} $\hat{\mathbf{p}}_t\gets\hat{\mathbf{p}}_t+\min(1,k_r\alpha)\boldsymbol{\nu}$',
+       r'  \ElsIf{$\|\boldsymbol{\nu}\|<g$} $\hat{\mathbf{p}}_t\gets\hat{\mathbf{p}}_t+\alpha\boldsymbol{\nu}$ \Comment{correction}',
+       r'  \Else \ mark rejected; reconverge after 2 s of rejections',
+       r'  \EndIf',
+       r'\EndIf',
+       r'\Ensure tag position estimate $\hat{\mathbf{p}}_t$'],
+      7.15, 1.35, 5.73, 2.85)
+D.code(s, 'code_pf', pf_code(), 7.15, 4.3, 5.73, 2.6,
+       'Code excerpt: zk\\_filter\\_step (called by the PF\\_filter block)')
 
-# =============================================================== B4 plane + tag offset
-s = D.slide('평면 투영과 태그 → 회전중심', 'ZK 월드 → 제어기 평면 (p₁, p₂), 태그 위치를 heading 으로 회전중심에 옮김', ['ZK_Input_PF'],
-            note='(p1, p2) 순서를 지키지 않으면 좌수계가 되어 요율 피드백 부호가 뒤집힘. 태그는 회전중심 앞 164 mm 에 있으므로 heading 으로 보정하지 않으면 회전 중 위치가 원을 그림.')
-eqs(s, [H_('plane_project'),
-        E(r'p_1=z_{zk},\quad p_2=x_{zk},\quad \dot p_1=\dot z_{zk},\quad \dot p_2=\dot x_{zk},\quad n_{off}=y_{zk}'),
-        B('p₁ × p₂ = +y_zk (벽 바깥) 이 되도록 순서를 고름. (x, z) 순서는 좌수계라 ω 피드백이 양되먹임이 됨'),
-        H_('tag_offset'),
-        E(r'\mathbf{p}_c=\mathbf{p}_{tag}-R(\psi)\,\mathbf{r}_{tag},\qquad R(\psi)=\begin{bmatrix}\cos\psi & -\sin\psi\\ \sin\psi & \cos\psi\end{bmatrix}'),
-        E(r'p_{1c}=p_{1t}-(r_f\cos\psi-r_l\sin\psi),\qquad p_{2c}=p_{2t}-(r_f\sin\psi+r_l\cos\psi)'),
-        B('ψ 는 heading_src 의 ZK yaw (코드 주석의 "Xsens" 표기는 낡은 것, 실제 배선은 ZK yaw)')],
-    0.45, 1.3, 7.6, 5.0, scale=1.5, size=12.5)
-D.table(s, [['기호', '의미', '값'],
-            ['r_f, r_l', 'tag_offset [전진, 왼쪽]', '0.16425, −0.00129 m'],
-            ['p_c', '회전중심 (p1_ctl, p2_ctl)', '→ 유도·WP'],
-            ['p_tag', '태그 위치 = PF_Switch 출력', '→ XY_PenCtrl']],
-        0.45, 5.5, 7.6, [1.2, 3.6, 2.8], 11, 0.33)
-# small geometry
-cx, cy = 10.45, 4.6
-D.rect(s, cx - 0.55, cy - 1.6, 1.1, 2.2, fill=WHITE, line=INK, lw=1)
-D.rect(s, cx - 0.8, cy - 1.65, 0.2, 2.3, fill=SHADE, line=INK, lw=0.75); D.rect(s, cx + 0.6, cy - 1.65, 0.2, 2.3, fill=SHADE, line=INK, lw=0.75)
-dot(s, cx, cy, 0.06); dot(s, cx, cy - 1.15, 0.06, fill=WHITE)
-D.arrow(s, [(cx, cy), (cx, cy - 1.08)]); D.sig(s, r'\mathbf{r}_{tag}', cx + 0.1, cy - 0.75, 1.1)
-D.sig(s, r'\mathbf{p}_c', cx + 0.1, cy + 0.02, 1.1); D.sig(s, r'\mathbf{p}_{tag}', cx + 0.1, cy - 1.42, 1.1)
-D.arrow(s, [(12.5, 2.6), (12.5, 1.8)]); D.sig(s, r'p_1', 12.58, 1.7, 1.1)
-D.arrow(s, [(12.5, 2.6), (11.7, 2.6)]); D.sig(s, r'p_2', 11.62, 2.25, 1.1)
-lab(s, 8.6, 1.4, 4.3, 'ψ = 0 (전진 = +p₁) 일 때의 배치', 10, GREY)
-lab(s, 9.3, cy + 0.95, 3.6, '태그: 회전중심 앞 164.25 mm, 오른쪽 1.29 mm', 9.5, GREY)
+# ---------------------------------------------------------------- II-4 estimator result
+s = D.slide('위치 추정기: 시뮬레이션 결과', '두 번째 직선 구간의 횡방향 위치, 톱니파 측정 오차 포함', ['Position estimator'],
+            note='표준편차는 4.9 mm 에서 2.6 mm 로 줄었음. 평균 편차는 센서 톱니파 오차의 평균 성분으로 위치 측정만으로는 관측할 수 없음.')
+D.img(s, os.path.join(FIGD, 'pf_result.png'), 0.45, 1.3, 12.43, 3.75)
+cap(s, 0.45, 5.05, 12.43, '회색: ZeroKey 측정, 점선: 참값 (태그), 남색: 추정값. 동일 폐루프 시뮬레이션, 구간 길이 21.3 s')
+D.table(s, [['오차 (추정 − 참값)', 'ZeroKey 측정', '추정값'],
+            ['표준편차', '4.9 mm', '2.6 mm'],
+            ['평균 편차', '−5.7 mm', '−6.5 mm'],
+            ['RMS', '7.5 mm', '7.0 mm']],
+        0.45, 5.45, 6.0, [2.4, 1.8, 1.8], 11, 0.36, hl={(1, 2): SHADE})
+bullets(s, ['톱니파의 되돌림이 제거되어 변동 성분이 약 절반으로 감소',
+            '평균 편차는 센서 오차의 평균 성분이며 위치 측정만으로는 관측 불가',
+            '참값의 완만한 굴곡(로봇의 실제 횡이동)은 추정값이 따라감'], 6.75, 5.45, 6.13, 11.5)
 
-# =============================================================== PART C
-D.section('Part C', '유도와 제어', ['Guards · 웨이포인트', 'Line: 토끼 추종', 'Turning 목표 (I2)', 'PID3 요율 루프 (I1)', 'turn_ctrl · 속도 · PWM', 'XY 펜 보정'],
-          pic=os.path.join(IMG10, 'improved_sim__Controller__Turn_Control.png'), note='C 부는 모드별 명령 생성부터 PWM 과 스테이지 명령까지임. v10 변경은 I1(PID3)과 I2(회전 목표) 두 곳임.')
+# ---------------------------------------------------------------- II-5 heading
+s = D.slide('heading 추정: 쿼터니언 비틀림 각', '출발 순간의 절대 heading 에 이후 차체 수직축 회전각을 누적함', ['Heading'],
+            note='절대 heading 은 출발 직전 1 s 창의 원형 평균으로 한 번 정함. 이후에는 출발 순간 쿼터니언에 대한 상대 회전의 차체 수직축 비틀림 각을 누적함. 5° 이상 점프는 두 표본 확인 뒤 받아들임.')
+y = eqs(s, [r'\theta_{abs}=\mathrm{wrap}\left(s_a\,\mathrm{atan2}(R_{32},\,R_{31})+c_a\right),\qquad R_{31}=2(q_xq_z-q_wq_y),\quad R_{32}=2(q_yq_z+q_wq_x)',
+            r'\theta_0=\mathrm{atan2}\left(\sum_{j=1}^{N_a}\sin\theta_{abs,j},\ \sum_{j=1}^{N_a}\cos\theta_{abs,j}\right)',
+            r'\mathbf{q}_r=\mathbf{q}_0^{*}\otimes\mathbf{q},\qquad \delta=\mathrm{wrap}\left(2\ \mathrm{atan2}(q_{r,z},\,q_{r,w})\right)',
+            r'\psi=\mathrm{wrap}(\theta_0+\delta),\qquad \omega_m\leftarrow\omega_m+\frac{\Delta t}{\tau_r+\Delta t}\left(\frac{\mathrm{wrap}(\delta-\delta_{prev})}{\Delta t}-\omega_m\right)',
+            r'u=\mathbf{f}(\psi)^{\top}\mathbf{v}_z,\qquad v_y=\mathbf{l}(\psi)^{\top}\mathbf{v}_z'],
+        0.45, 1.35, 6.9, 0.1, 1.3)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$s_a,\ c_a$', '절대 heading 부호·보정 상수', '−1, 2.821°'],
+               [r'$N_a$', '출발 직전 평균 창', '100 표본 (1 s)'],
+               [r'$\mathbf{q}_0$', '출발 순간 쿼터니언', '–'],
+               [r'$\tau_r$', '요 각속도 저역통과 시정수', '0.05 s'],
+               [r'$\Delta t$', '측정 시각 간격 (하한)', '0.02 s']],
+            0.45, y + 0.05, 6.9, [1.4, 3.6, 1.9], 10.5, 0.36)
+D.alg(s, 'alg3', 3, 'Heading from the quaternion twist angle',
+      [r'\Require ZeroKey quaternion $\mathbf{q}$, flags ready and armed',
+       r'\State $\theta_{abs}\gets$ absolute heading of $\mathbf{q}$; push into the 1 s ring buffer',
+       r'\If{not (ready and armed)} clear the reference',
+       r'\ElsIf{no reference} $\mathbf{q}_0\gets\mathbf{q}$, $\theta_0\gets$ circular mean, $\delta\gets0$, $\omega_m\gets0$',
+       r'\ElsIf{a new stamp has arrived}',
+       r'  \State $\delta^{+}\gets$ twist angle of $\mathbf{q}_0^{*}\otimes\mathbf{q}$',
+       r'  \If{$|\mathrm{wrap}(\delta^{+}-\delta)|\le5^\circ$ or confirmed by 2 samples} $\delta\gets\delta^{+}$ \EndIf',
+       r'  \State update $\omega_m$ by the first-order filter',
+       r'\EndIf',
+       r'\State $\psi\gets\mathrm{wrap}(\theta_0+\delta)$ if referenced, else the circular mean',
+       r'\Ensure heading $\psi$, yaw rate $\omega_m$, body-axis speed $u$'],
+      7.55, 1.35, 5.33, 2.9)
+D.code(s, 'code_head', excerpt('heading_src.m', 'if have_ref && qv', 'tw = wrd(', 'end'), 7.55, 4.35, 5.33, 1.2,
+       'Code excerpt: heading\_src (Simulink)', 5.33)
+bullets(s, ['Xsens IMU 는 heading·위치에 사용하지 않음 (기록과 경고 전용)',
+            '쿼터니언 상대 회전의 수직축 성분만 사용하여 벽면 기울기의 영향을 줄임'], 7.55, 5.75, 5.33, 11)
 
-# =============================================================== C1 Guards
-s = D.slide('Guards: READY 래치와 PWM 중립 조건', 'pwm_hold = 1 이면 PWM 1500/1500, vel_ok = 0 이면 속도 루프는 피드포워드만', ['Guards'],
-            note='READY 는 ZK TRACK, 자세 신선, 절대 heading 창 정지, WP 교시가 1 s 지속되면 래치됨. pwm_hold 는 아홉 조건의 OR 임. pacing 은 기본 warn 모드라 제어 영향 없음.')
-eqs(s, [E(r'\mathrm{ready}=\mathrm{latch}\left(\int\left[\,g_s=2\ \wedge\ a_o\le A_r\ \wedge\ o_{abs}\ \wedge\ w_t\,\right]\;dt\ \ge T_R\right)'),
-        E(r'h_{pwm}=\neg\,\mathrm{ready}\vee(f_c\ne0)\vee(g_s\ne2)\vee\neg\,\mathrm{armed}\vee\mathrm{done}\vee\neg\,w_t\vee o_{st}\vee p_{st}\vee t_{out}'),
-        E(r'o_{st}=\mathrm{ready}\wedge(a_o>A_s)'),
-        E(r'k_{vel}=\neg\left(\|\mathbf{v}_{zk}\|>V_{max}\ \vee\ \left(t_{same}>T_{st}\wedge|v_s|>v_{min}\right)\right)')],
-    0.45, 1.3, 7.5, 3.9, scale=1.45)
-code(s, 0.45, 4.0, 7.5, 1.85,
-     ['ready latch: t_ok += Ts while (TRACK && ori fresh && abs_ok && taught)',
-      '             else t_ok = 0 ;  t_ok >= 1 s -> ready = 1',
-      'fault      : zk_fault_code != 0  (IMU fault off, hdg_fault = 0)',
-      'pwm_hold   : any of {!ready, fault, !TRACK, !armed, mission_done,',
-      '                     !taught, ori_stale, pace_stop, turn_timeout}',
-      'vel_ok     : !(|v_zk| > 0.5 || (v_zk frozen > 0.5 s && |v_s| > 0.02))'], 9.2)
-D.flow(s, [B('IMU 는 READY 조건·고장이 아님 (imu_req = false). reason 코드는 표시 전용'),
-           B('pacing_check: 기본 MODE = warn, 배너만 표시. turn_timeout: PWM 이 풀린 Turning 누적 25 s 초과 시 래치')], y=5.95, w=7.5, size=11, bottom=6.9)
-D.table(s, [['기호', '의미', '값'],
-            ['g_s', 'zk_gstate (2 = TRACK)', '–'],
-            ['a_o', 'ZK 자세 메시지 나이 ori_age', '–'],
-            ['A_r / A_s', 'ORI_READY_AGE / ORI_STALE_T', '0.5 s / 3.0 s'],
-            ['o_abs, w_t', 'abs_ok, wp_taught', '1 = 만족'],
-            ['T_R', 'T_READY', '1.0 s'],
-            ['f_c', 'zk_fault_code (1 띠, 2 재획득 점프)', '–'],
-            ['p_st, t_out', 'pace_stop, turn_timeout', '래치'],
-            ['k_vel', 'vel_ok', '–'],
-            ['V_max, T_st, v_min', 'wd.V_MAX, T_STALE, V_CMD_MIN', '0.5 m/s, 0.5 s, 0.02 m/s']],
-        8.15, 1.35, 4.73, [1.35, 2.2, 1.3], 10.5, 0.4)
+# ---------------------------------------------------------------- II-6 plane + centre
+s = D.slide('평면 투영과 회전중심 변환', '측위 좌표를 관성 좌표계로 옮기고 태그 위치를 회전중심으로 변환함', ['Transform'],
+            note='태그는 회전중심 앞 164 mm 에 있으므로 heading 으로 보정하지 않으면 제자리 선회 중 위치가 반지름 164 mm 의 원을 그림.')
+y = eqs(s, [r'p_{t,1}=z_{zk},\quad p_{t,2}=x_{zk},\qquad \dot p_{t,1}=\dot z_{zk},\quad \dot p_{t,2}=\dot x_{zk}',
+            r'\mathbf{p}=\hat{\mathbf{p}}_t-R(\psi)\,\mathbf{r}_t',
+            r'p_1=\hat p_{t,1}-(r_{t,1}\cos\psi-r_{t,2}\sin\psi),\qquad p_2=\hat p_{t,2}-(r_{t,1}\sin\psi+r_{t,2}\cos\psi)'],
+        0.45, 1.4, 7.4, 0.15, 1.45)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$\mathbf{r}_t=[r_{t,1},\,r_{t,2}]^{\top}$', '태그 장착 위치 (차체 좌표)', '[0.16425, −0.00129] m'],
+               [r'$\mathbf{p}$', '회전중심 → 유도·웨이포인트 판정', '–'],
+               [r'$\hat{\mathbf{p}}_t$', '태그 위치 → 펜 스테이지 보정', '–']],
+            0.45, y + 0.1, 7.4, [2.2, 3.2, 2.0], 11, 0.42)
+bullets(s, ['측위 월드 좌표의 위·왼쪽 성분을 관성 좌표계 첫째·둘째 성분으로 사용 (오른손 좌표계 유지)',
+            '벽 수직 거리 성분은 측정 유효성 검사에만 사용'], 0.45, y + 2.0, 7.4, 12)
+p, lim, A = figs.robot_body()
+fig(s, p, lim, 8.3, 1.35, 4.4, A, {'xB': (r'x_B', 'l', 'c'), 'yB': (r'y_B', 'c', 'b'), 'pc': (r'O_B', 'l', 'c'),
+                                   'rt': (r'\mathbf{r}_t', 'l', 'c'), 'tag': (r'\mathrm{ZK\ tag}', 'l', 'c'),
+                                   'B': (r'2k_w', 'c', 'b'), 'W': (r'342\ \mathrm{mm}', 'c', 't'), 'L': (r'420\ \mathrm{mm}', 'l', 'c')}, 0.7)
 
-# =============================================================== C2 waypoint manager, Goto, Stop
-s = D.slide('웨이포인트 관리와 Goto · Stop 명령', 'waypoint_manager 는 1 스텝 지연된 wp_idx 로 현재 구간 (w₁, w₂) 를 정함', ['Mission_Chart'],
-            note='첫 구간 시작점은 최초로 0 이 아닌 회전중심 위치로 한 번 고정됨. 그래서 Goto 는 거의 즉시 통과함. 모드 출력은 Merge 로 합쳐 하나의 명령이 됨.')
-eqs(s, [H_('waypoint_manager'),
-        E(r'(\mathbf{w}_1,\mathbf{w}_2)=\begin{cases}(\mathbf{p}_{start},\ \mathbf{W}_1) & i=1\\ (\mathbf{W}_{i-1},\ \mathbf{W}_i) & 2\le i\le n\end{cases},\qquad i=\min\left(n,\ \max(1,\ \mathrm{idx}_{k-1})\right)'),
-        H_('Goto_Start_Position (mode_goto = 1, 단순 P)'),
-        E(r'\mathbf{e}=\mathbf{w}_1-\mathbf{p}_c,\quad d=\|\mathbf{e}\|,\quad \alpha=\mathrm{wrap}\left(\mathrm{atan2}(e_2,e_1)-\psi\right),\qquad v_{cmd}=K_d\,d,\quad \omega_{cmd}=K_\psi\,\alpha'),
-        H_('Stop_Destination_Mode'),
-        E(r'v_{cmd}=\omega_{cmd}=0,\qquad \mathbf{V}_{cmd}=\begin{bmatrix}v_{cmd}\\ k_w\,\omega_{cmd}\end{bmatrix}')],
-    0.45, 1.3, 7.4, 4.55, scale=1.45)
-code(s, 0.45, 4.65, 7.4, 2.25,
-     ['Wait_Ready : flags = 0 ; wait ready && armed',
-      'Goto       : (v, w) = P-law to WP1 (= p_start for wp_idx 1)',
-      '             dist < 0.015 -> Turning',
-      'Turning    : stay >= 1.0 s ; exit |th_err| < 2 deg && exit_ok 0.3 s',
-      'Line       : s_rem < 0.015 -> wp_idx++ -> (<= n ? Turning : Stop)',
-      'Stop       : (v, w) = 0 ; mission_done -> pwm_hold ; 2 s -> stop',
-      'WP update  : uses wp_idx of the previous step (one-step lag)'], 9.3)
-D.table(s, [['기호', '의미', '값'],
-            ['W', 'WP 표 wp_pad [p₁ p₂]', '[0.2 1.0; 0.2 −1.5] m'],
-            ['n', N('n_wp = total_wps'), '2'],
-            ['p_start', '처음으로 (0,0) 이 아닌 p_c (한 번 고정)', '–'],
-            ['idx(k−1)', '차트 wp_idx 의 1 스텝 지연', 'IC 0'],
-            ['K_d / K_ψ', N('K_dist / K_yaw'), '1.0 /s / 0.5 /s'],
-            ['포화', 'v, ω (이후 × k_w)', '±0.15 m/s, ±45 °/s'],
-            ['WP 도달', 'Goto, Line 공통', '0.015 m']],
-        8.05, 1.35, 4.83, [1.15, 2.45, 1.4], 10.5, 0.4)
-D.flow(s, [B('cmd_merge: 활성 Enabled Subsystem(Goto/Turning/Line/Stop)의 [v; k_w ω] 를 선택'),
-           B('Stop 플래그 → 2 s 지연 → Stop Simulation')], x=8.05, y=4.75, w=4.83, size=11, bottom=6.9)
+# =============================================================== PART III
+D.section('Part III', '유도와 제어', ['안전 감시', '웨이포인트 관리', '가상 기준점 추종', '제자리 선회', '요 각속도 PI · 속도 제어'],
+          pic=os.path.join(FIGD, 'g_line.png'))
 
-# =============================================================== C3 Line tracking
-s = D.slide('Line_Tracking: 시간 기반 토끼 추종', 'WP1→WP2 위를 V_r 로 움직이는 기준점(토끼)을 차체 좌표 오차로 추종', ['Line_Tracking', 'LAW 3'],
-            note='Line 진입 시각부터 토끼가 V_r 로 직선 위를 움직임. 차체 좌표의 전진 오차는 속도에, 횡오차와 heading 오차는 각속도에 들어감. heading 기준에는 crab FF 가 더해지지만 위치 기준은 직선 그대로임.')
-eqs(s, [E(r'\psi_{line}=\mathrm{atan2}(d_2,d_1),\quad \mathbf{d}=\mathbf{w}_2-\mathbf{w}_1,\quad L=\|\mathbf{d}\|,\quad \mathbf{t}=\begin{bmatrix}\cos\psi_{line}\\ \sin\psi_{line}\end{bmatrix}'),
-        E(r'd_r=\min\left(V_r\max(0,\ t-t_{L0}),\ L\right),\quad \mathbf{p}_r=\mathbf{w}_1+d_r\,\mathbf{t},\quad \theta_r=\psi_{line}+\psi_{ff},\quad v_r=\begin{cases}V_r & d_r<L\\ 0 & d_r=L\end{cases}'),
-        E(r'\begin{bmatrix}e_x\\ e_y\end{bmatrix}=\begin{bmatrix}\cos\psi & \sin\psi\\ -\sin\psi & \cos\psi\end{bmatrix}(\mathbf{p}_r-\mathbf{p}_c),\qquad e_\theta=\mathrm{wrap}(\theta_r-\psi)'),
-        E(r'v_{cmd}=v_r\cos e_\theta+K_x\,\mathrm{sat}_{[-e_{max},\,e_{max}]}(e_x),\qquad \omega_{cmd}=K_y\,e_y+K_\theta\sin e_\theta'),
-        E(r's_{rem}=(\mathbf{w}_2-\mathbf{p}_c)^{\top}\mathbf{t},\qquad e_{ct}=\left|(\mathbf{p}_c-\mathbf{w}_1)^{\top}\begin{bmatrix}-\sin\psi_{line}\\ \cos\psi_{line}\end{bmatrix}\right|')],
-    0.45, 1.3, 7.45, 4.6, scale=1.4, gap=0.06)
-code(s, 0.45, 4.7, 7.45, 2.2,
-     ['on Line enable: rabbit restarts at WP1 (t_traj = time - t_state4_start)',
-      'every 0.01 s:',
-      '  psi_line = atan2(WP2 - WP1) ; theta_r = psi_line + CRAB_FF',
-      '  d = min(VREF*max(0,t_traj), L) ; rabbit = WP1 + d*t ; vr = d<L ? VREF : 0',
-      '  [ex ey] = body-frame(rabbit - p_ctl) ; eth = wrap(theta_r - yaw)',
-      '  v_cmd = vr*cos(eth) + KX*sat(ex, 0.05) ; w_cmd = KY*ey + KTH*sin(eth)',
-      '  v_cmd -> sat[0, 0.15] ; w_cmd -> sat[+-45 deg/s] -> * k_w',
-      '  dist_to_WP2 = s_rem -> Chart: < 0.015 m ends the leg'], 9.0)
-# geometry (right top)
-gx0, gy0 = 8.25, 2.55
-D.arrow(s, [(gx0, gy0), (12.75, gy0)], head=False)
-dot(s, gx0, gy0, 0.045); dot(s, 12.7, gy0, 0.045)
-D.sig(s, r'\mathbf{w}_1', gx0 - 0.05, gy0 - 0.4, 1.1); D.sig(s, r'\mathbf{w}_2', 12.55, gy0 - 0.4, 1.1)
-rx = 11.05; dot(s, rx, gy0, 0.055, fill=WHITE); D.sig(s, r'\mathbf{p}_r', rx - 0.12, gy0 - 0.42, 1.1)
-D.arrow(s, [(gx0 + 0.05, gy0 - 0.5), (rx, gy0 - 0.5)], color=LGREY); D.sig(s, r'd_r=V_r(t-t_{L0})', gx0 + 0.65, gy0 - 0.85, 1.0)
-pcx, pcy = 10.05, 3.2
-dot(s, pcx, pcy, 0.055); D.sig(s, r'\mathbf{p}_c', pcx - 0.42, pcy + 0.0, 1.1)
-ang = math.radians(20)
-D.arrow(s, [(pcx, pcy), (pcx + 1.0 * math.cos(ang), pcy - 1.0 * math.sin(ang))]); D.sig(s, r'\mathbf{f}(\psi)', pcx + 0.95, pcy - 0.25, 1.0)
-D.arrow(s, [(pcx, pcy), (rx - 0.06, gy0 + 0.04)], color=ORANGE, lw=1.0)
-D.sig(s, r'(e_x,e_y)', pcx - 0.78, pcy - 0.45, 1.0)
-lab(s, gx0, gy0 + 0.75, 1.8, 'e_ct: 직선 횡오차', 9.5, GREY)
-D.table(s, [['기호', '의미', '값'],
-            ['V_r', '토끼 속도 traj_vref', '0.15 m/s'],
-            ['ψ_ff', 'CRAB_FF (heading FF)', '2.5°'],
-            ['K_x, K_y, K_θ', '0.8 /s, 2 rad/s/m, 3.0 /s', 'LAW 3'],
-            ['e_max', 'e_x 포화 (보정 ≤ 0.04 m/s)', '0.05 m'],
-            ['t_L0', 'Line 진입 시각', 'Turning exit'],
-            ['출력 포화', 'v ∈ [0, 0.15], ω ±45 °/s', '× k_w']],
-        8.1, 4.0, 4.78, [1.3, 2.3, 1.2], 10.5, 0.36)
-D.flow(s, [B('d_r = L 이후 v_r = 0, 위치 정지형 접근')], x=8.1, y=6.6, w=4.78, size=10.5, bottom=6.95)
+# ---------------------------------------------------------------- III-1 guards
+s = D.slide('안전 감시: 준비 판정과 구동 중립 조건', '조건 하나라도 위반하면 좌우 PWM 을 중립으로 유지함', ['Safety supervisor'],
+            note='준비 판정은 측위 추적 상태, 자세 메시지 신선도, 출발 전 heading 정지, 웨이포인트 교시가 1 s 동안 함께 만족될 때 래치됨.')
+y = eqs(s, [r'\mathrm{ready}=\mathrm{latch}\left(\int\left[\,g=\mathrm{Track}\ \wedge\ a_o\le A_r\ \wedge\ b_{abs}\ \wedge\ b_{wp}\,\right]dt\ \ge T_R\right)',
+            r'h=\neg\,\mathrm{ready}\vee(c_f\ne0)\vee(g\ne\mathrm{Track})\vee\neg\,\mathrm{armed}\vee b_{done}\vee\neg\,b_{wp}\vee(a_o>A_s)\vee b_{to}',
+            r'b_{vel}=\neg\left(\|\mathbf{v}_z\|>V_{max}\ \vee\ \left(t_{z}>T_{z,st}\wedge|v_s|>v_{min}\right)\right)'],
+        0.45, 1.35, 7.0, 0.15, 1.35)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$a_o$', '자세 메시지 경과 시간', '–'],
+               [r'$A_r,\ A_s$', '준비 허용 / 정체 판정 경과 시간', '0.5 s / 3.0 s'],
+               [r'$b_{abs},\ b_{wp}$', '출발 전 heading 정지, 웨이포인트 교시', '논리값'],
+               [r'$T_R$', '준비 판정 지속 시간', '1.0 s'],
+               [r'$c_f$', '측위 고장 코드', '0 = 정상'],
+               [r'$b_{to}$', '선회 시간 초과 (누적 25 s)', '래치'],
+               [r'$V_{max},\ T_{z,st},\ v_{min}$', '속도 측정 감시 문턱', '0.5 m/s, 0.5 s, 0.02 m/s']],
+            0.45, y + 0.05, 7.0, [1.9, 3.4, 1.7], 10.5, 0.37)
+D.alg(s, 'alg4', 4, 'Safety supervisor (every $T_s$)',
+      [r'\Require gate state $g$, message age $a_o$, flags $b_{abs}, b_{wp}$, armed, mission done',
+       r'\If{$g=$ Track $\wedge\ a_o\le A_r\wedge b_{abs}\wedge b_{wp}$} $t_{ok}\gets t_{ok}+T_s$',
+       r'\Else\ $t_{ok}\gets0$ \EndIf',
+       r'\If{$t_{ok}\ge T_R$} ready $\gets1$ \Comment{latched}\EndIf',
+       r'\State $h\gets$ OR of the hold conditions in (20)',
+       r'\If{$h$} $\mathrm{PWM}_L,\mathrm{PWM}_R\gets1500\ \mu\mathrm{s}$ \EndIf',
+       r'\State $b_{vel}\gets$ velocity-measurement check',
+       r'\If{$\neg b_{vel}$} speed loop uses the feedforward term only \EndIf',
+       r'\Ensure ready, hold flag $h$, velocity flag $b_{vel}$'],
+      7.65, 1.35, 5.23, 3.4)
+bullets(s, ['IMU 는 준비 조건과 고장 판정에 들어가지 않음',
+            '실시간 지연 감시는 기본 설정에서 경고 표시만 함'], 7.65, 4.95, 5.23, 11)
 
-# =============================================================== C4 Turning target (I2)
-s = D.slide('Turning_Straight: 회전 목표와 crab FF (I2)', '목표 heading 에 ψ_ff 를 더해 Line 의 heading 기준과 일치시킴', ['Turn_Control', 'v10 I2'],
-            note='v9 는 회전 목표가 atan2(d2, d1) 이었고 Line 의 heading 기준은 여기에 crab FF 를 더한 값이었음. 그래서 회전을 마치자마자 Line 에서 2.5 도의 heading 계단이 생겼음. v10 은 회전 목표에도 crab FF 를 더해 두 기준을 맞춤.')
-eqs(s, [E(r'\psi_{line}=\mathrm{atan2}(d_2,d_1)+\psi_{ff}\quad(\text{v10 I2}),\qquad e_\psi=\mathrm{wrap}(\psi_{line}-\psi)'),
-        E(r'|e_\psi|>\theta_{180}\ \wedge\ e_\psi\ge0\ \ \Rightarrow\ \ e_\psi\leftarrow e_\psi-2\pi'),
-        B('CW 규칙: 150° 를 넘는 회전은 항상 시계방향. 이후 |e_ψ| < π/2 가 될 때까지 같은 가지에서 언랩 추적'),
-        E(r'\omega_{turn}=\mathrm{sat}_{W_{max}}\left(\max\left(K_\psi|e_\psi|,\ \omega_{fl}\right)\mathrm{sgn}(e_\psi)\right),\qquad \omega_{fl}=\begin{cases}W_{min} & |e_\psi|>6^\circ\\ W_{min,f} & \text{otherwise}\end{cases}'),
-        E(r'e_f=(\mathbf{w}_1-\mathbf{p}_c)^{\top}\mathbf{f}(\psi),\qquad v_{hold}=\mathrm{sat}_{V_{hm}}\left(K_h\,\mathrm{dz}_{\delta_h}(e_f)\right)'),
-        B('ω_turn 은 Merge → PID3 경로로만 가고 Turning 중 W 는 turn_ctrl 이 덮어씀. 실효 회전 법칙은 th_err 기반 상태기계 (turn_ctrl 슬라이드)')],
-    0.45, 1.3, 7.45, 4.85, scale=1.42, size=12)
-code(s, 0.45, 4.95, 7.45, 1.95,
-     ['psi_line = atan2(WP2 - WP1) + CRAB_FF          # v10 I2',
-      'e = wrap(psi_line - yaw)',
-      'if |e| > 150 deg and e >= 0: e -= 2*pi        # large turns CW',
-      'th_err = e -> Chart (exit) and turn_ctrl (drive)',
-      'e_f = (WP1 - p_ctl)\' * f(yaw)                  # corner hold',
-      'v_hold = sat(0.5*deadzone(e_f, 0.005), +-0.03)'], 9.3)
-D.table(s, [['항목', 'v9', 'v10'],
-            ['회전 목표', 'atan2(d₂, d₁)', 'atan2(d₂, d₁) + ψ_ff'],
-            ['Line heading 기준 θ_r', 'ψ_line + ψ_ff', 'ψ_line + ψ_ff'],
-            ['Line 진입 heading 계단', '2.5°', '0°']],
-        8.1, 1.35, 4.78, [1.9, 1.35, 1.55], 10.5, 0.4, hl={(1, 2): SHADE, (3, 2): SHADE})
-D.table(s, [['기호', '의미', '값'],
-            ['ψ_ff', 'CRAB_FF', '2.5°'],
-            ['θ_180', 'DIR180_DEG', '150°'],
-            ['K_ψ', N('K_yaw'), '0.5 /s'],
-            ['W_min, W_min,f, W_max', N('turn.W_MIN, W_MIN_FINE, W_MAX'), '0.25, 0.12, 0.35 rad/s'],
-            ['K_h, V_hm, δ_h', N('K_HOLD, V_HOLD_MAX, HOLD_DB'), '0.5 /s, 0.03 m/s, 5 mm'],
-            ['종료', '차트 전이 ③', '1 s, 2°, 2 °/s, 0.3 s']],
-        8.1, 3.15, 4.78, [1.55, 1.85, 1.4], 10, 0.4)
-D.flow(s, [B('ψ_ff > 0: 기준 heading 을 +p₂(반시계) 쪽으로 기울임. 정상상태 횡미끄럼(crab)에 대한 heading 피드포워드')], x=8.1, y=6.05, w=4.78, size=10.5, bottom=6.95)
+# ---------------------------------------------------------------- III-2 waypoint manager
+s = D.slide('웨이포인트 관리와 시작점 접근', '구간 번호로 현재 구간의 시작·끝 웨이포인트를 정함', ['Waypoints'],
+            note='첫 구간 시작점은 출발 시 회전중심 위치로 한 번 고정되므로 시작점 접근 상태는 거의 즉시 통과함.')
+y = eqs(s, [r'(\mathbf{w}_1,\mathbf{w}_2)=\begin{cases}(\mathbf{p}_{0},\ \mathbf{W}_1) & i=1\\ (\mathbf{W}_{i-1},\ \mathbf{W}_i) & 2\le i\le n\end{cases},\qquad i=\min\left(n,\ \max(1,\ i[k-1])\right)',
+            r'\mathbf{e}=\mathbf{w}_1-\mathbf{p},\quad \beta=\mathrm{wrap}\left(\mathrm{atan2}(e_2,\,e_1)-\psi\right),\qquad v_c=K_d\|\mathbf{e}\|,\quad \omega_c=K_t\,\beta',
+            r'\mathrm{stop}:\quad v_c=\omega_c=0'],
+        0.45, 1.4, 7.4, 0.18, 1.4)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$\mathbf{W}_i$', '교시 웨이포인트 (관성 좌표)', '(0.2, 1.0), (0.2, −1.5) m'],
+               [r'$n$', '웨이포인트 수', '2'],
+               [r'$\mathbf{p}_0$', '출발 시 회전중심 위치 (한 번 고정)', '–'],
+               [r'$K_d,\ K_t$', '시작점 접근 거리·방향 이득', '1.0 /s, 0.5 /s'],
+               [r'$\epsilon_w$', '도달 반경', '0.015 m'],
+               [r'$v_c,\ \omega_c$', '명령 포화', '±0.15 m/s, ±45°/s']],
+            0.45, y + 0.1, 7.4, [1.3, 3.6, 2.5], 11, 0.38)
+bullets(s, [('h', '구성'),
+            '구간 번호는 미션 상태기계가 직선 구간 종료마다 1 씩 증가',
+            '웨이포인트 선택은 한 주기 전 구간 번호를 사용 (대수 루프 차단)',
+            '각 상태의 명령은 병합 블록에서 하나만 선택',
+            ('h', '정지'),
+            '마지막 구간 종료 시 명령 0, 구동 중립, 2 s 뒤 실행 종료'], 8.1, 1.4, 4.78, 12)
 
-# =============================================================== C5 PID3 (I1)
-s = D.slide('PID3_heading: 요 각속도 PI 루프 (I1)', 'Goto·Line 에서 ω_cmd 를 추종하는 조향 명령 W. v10 은 K_P 3 → 6, K_I 0.5 → 3', ['Turn_Control', 'v10 I1'],
-            note='PID3 는 이산 병렬형 PI 이며 출력 제한 0.5, clamping 안티와인드업임. 측정은 ZK body-z 요율을 3 Hz 로 거른 값임. Line 진입·이탈 에지에서 적분기가 0 으로 리셋됨. v10 은 12-08 로그에서 요율 루프가 약하다는 판단으로 게인을 올렸음.')
-y = 1.95; h = 0.72; yc = y + h / 2
-D.arrow(s, [(0.5, yc), (1.0, yc)]); D.sig(s, r'\omega_{cmd}', 0.45, yc - 0.42, 1.0)
-D.block(s, 1.0, y, 1.05, h, 'saturation', r'\pm45^\circ/\mathrm{s}', sc=0.95)
-D.arrow(s, [(2.05, yc), (2.35, yc)]); D.block(s, 2.35, y, 0.7, h, None, r'k_w', sc=1.1)
-D.arrow(s, [(3.05, yc), (3.47, yc)]); D.sumj(s, 3.6, yc, signs='+-')
-D.arrow(s, [(3.73, yc), (4.25, yc)]); D.sig(s, r'e_\omega', 3.8, yc - 0.4, 1.0)
-D.block(s, 4.25, y - 0.05, 1.7, h + 0.1, 'PI (I1)', r'K_P+\frac{K_IT_s}{z-1}', fill=GOLD, sc=0.95)
-D.arrow(s, [(5.95, yc), (6.25, yc)]); D.block(s, 6.25, y, 0.95, h, 'limit', r'\pm0.5', sc=1.0)
-D.arrow(s, [(7.2, yc), (7.65, yc)]); D.sig(s, r'W_{pid}', 7.25, yc - 0.42, 1.0)
-box(s, 7.65, y, 1.55, h, ['turn_w_guard', 'Turning 밖 통과'], 9.5)
-D.arrow(s, [(9.2, yc), (9.5, yc)])
-box(s, 9.5, y, 1.45, h, ['turn_ctrl', 'Turning 중 대체'], 9.5)
-D.arrow(s, [(10.95, yc), (11.45, yc)]); D.sig(s, r'W', 11.05, yc - 0.4, 1.1)
-box(s, 11.45, y, 1.4, h, ['calc_pwm_v2', 'PWM 배분'], 9.5)
-yl = y + h + 0.75
-D.block(s, 3.85, yl, 0.6, 0.6, None, r'k_w', sc=1.1)
-D.block(s, 4.75, yl, 1.25, 0.6, 'lpf_w', r'f_c=3\,\mathrm{Hz}', sc=0.9)
-D.arrow(s, [(7.0, yl + 0.3), (6.0, yl + 0.3)]); D.sig(s, r'\omega_m', 6.35, yl + 0.32, 1.0)
-D.arrow(s, [(4.75, yl + 0.3), (4.45, yl + 0.3)])
-D.arrow(s, [(3.85, yl + 0.3), (3.6, yl + 0.3), (3.6, yc + 0.13)])
-lab(s, 7.1, yl + 0.18, 3.5, 'rate_ctrl (ZK body-z 요율)', 9.5, INK, SERIF, italic=True)
-D.arrow(s, [(5.55, y + h + 0.5), (5.55, y + h + 0.05)]); lab(s, 5.65, y + h + 0.2, 3.2, 'reset ← Line_Tracking_Mode 에지', 9, GREY)
-eqs(s, [E(r'e_\omega[k]=k_w\,\mathrm{sat}_{45^\circ/s}\left(\omega_{cmd}[k]\right)-k_w\,\omega_f[k],\qquad \omega_f\leftarrow a\,\omega_f+(1-a)\,\omega_m,\quad a=e^{-2\pi f_cT_s}'),
-        E(r'W_{pid}[k]=\mathrm{sat}_{[-\ell,\ \ell]}\left(K_Pe_\omega[k]+x_I[k]\right),\qquad x_I[k+1]=x_I[k]+K_IT_s\,e_\omega[k]\quad(\text{clamping})')],
-    0.45, 4.15, 7.6, 5.4, scale=1.4)
-D.flow(s, [B('단위: W = 0.5 가 PWM 차동 P_e = 340 µs 전부. k_w = 궤도폭/2 = 0.1443 m'),
-           B('turn_w_guard 는 Turning 밖에서 통과, Turning 안 출력은 turn_ctrl 이 무시하므로 v10 에서 실효 없음')], y=5.45, w=7.6, size=11, bottom=6.9)
-D.table(s, [['항목', 'v9', 'v10'],
-            ['K_P', '3', '6'],
-            ['K_I', '0.5 /s', '3 /s'],
-            ['K_D', '0', '0'],
-            ['출력 제한 ℓ', '0.5', '0.5'],
-            ['안티와인드업', 'clamping', 'clamping'],
-            ['리셋', 'Line 에지', 'Line 에지'],
-            ['형식', '이산 병렬, Euler', '이산 병렬, Euler']],
-        8.25, 4.15, 4.63, [1.5, 1.6, 1.5], 10.5, 0.33, hl={(1, 2): SHADE, (2, 2): SHADE})
+# ---------------------------------------------------------------- III-3 line geometry
+s = D.slide('직선 경로 추종: 기하와 오차 정의', '구간 위를 기준 속도로 이동하는 가상 기준점을 차체 좌표 오차로 추종함', ['Line tracking'],
+            note='경로각은 구간 벡터의 관성 좌표 성분 d1(위), d2(왼쪽)로 정함. 기준점은 구간 진입 시각부터 기준 속도로 움직임. 그림의 crab 각은 보이도록 과장해 그림.')
+p, lim, A = figs.line_geometry()
+h = fig(s, p, lim, 0.4, 1.3, 7.3, A,
+        {'w1': (r'\mathbf{w}_1', 'l', 'c'), 'w2': (r'\mathbf{w}_2', 'c', 'b'), 'd1': (r'd_1', 'r', 'c'), 'd2': (r'd_2', 'c', 't'),
+         'psiP': (r'\psi_P', 'r', 'c'), 'pr': (r'\mathbf{p}_r', 'l', 'c'), 'vref': (r'v_{ref}\,\mathbf{t}', 'c', 'c'), 'n': (r'\mathbf{n}', 'r', 'c'),
+         'pc': (r'\mathbf{p}', 'l', 'c'), 'xB': (r'x_B', 'l', 'c'), 'yB': (r'y_B', 'r', 'c'), 'ex': (r'e_x', 'c', 'c'), 'ey': (r'e_y', 'l', 'c'),
+         'psi': (r'\psi', 'r', 'c'), 'psid': (r'\psi_P+\psi_{ff}', 'c', 'b'), 'xI': (r'x_I', 'l', 'c'), 'yI': (r'y_I', 'c', 't')}, 0.95)
+cap(s, 0.4, 1.3 + h + 0.02, 7.3, '구간 벡터의 성분, 경로각, 가상 기준점, 차체 좌표 오차 (crab 각은 과장 표시)')
+y = eqs(s, [r'\mathbf{d}=\mathbf{w}_2-\mathbf{w}_1=\begin{bmatrix}d_1\\ d_2\end{bmatrix},\quad L=\|\mathbf{d}\|,\quad \psi_P=\mathrm{atan2}(d_2,\,d_1)',
+            r'\mathbf{t}=\begin{bmatrix}\cos\psi_P\\ \sin\psi_P\end{bmatrix},\quad \mathbf{n}=\begin{bmatrix}-\sin\psi_P\\ \cos\psi_P\end{bmatrix}',
+            r's_r=\min\left(v_{ref}\max(0,\,t-t_0),\ L\right),\quad \mathbf{p}_r=\mathbf{w}_1+s_r\,\mathbf{t}',
+            r'\begin{bmatrix}e_x\\ e_y\end{bmatrix}=R(\psi)^{\top}(\mathbf{p}_r-\mathbf{p}),\quad e_\psi=\mathrm{wrap}(\psi_P+\psi_{ff}-\psi)',
+            r's_{rem}=(\mathbf{w}_2-\mathbf{p})^{\top}\mathbf{t},\quad e_{ct}=(\mathbf{p}-\mathbf{w}_1)^{\top}\mathbf{n}'],
+        7.95, 1.35, 4.93, 0.13, 1.25)
+bullets(s, ['구간 벡터 성분: 첫째 성분은 위, 둘째 성분은 왼쪽 방향',
+            '경로각: 관성 좌표계 첫째 축에서 구간 방향까지의 반시계 방향 각',
+            '목표 heading 에는 정상상태 횡미끄럼을 보상하는 crab 각 피드포워드를 더함'], 7.95, y + 0.05, 4.93, 11)
 
-# =============================================================== C6 turn_ctrl
-s = D.slide('turn_ctrl: 제자리 회전 상태기계 KICK / RUN / PULSE / HOLD', 'Turning 중에는 PID3 대신 이 상태기계가 W 를 결정 (정지마찰을 넘는 킥 → 유지 → 예측 컷)', ['Turn_Control'],
-            note='궤도 로봇은 제자리 회전의 정지마찰이 커서 작은 명령으로는 움직이지 않음. 그래서 큰 킥으로 출발하고, 움직이면 낮은 수준으로 유지하며, 남은 각이 예측 정지 거리보다 작아지면 끊음. 작은 오차는 펄스로 맞춤.')
-bw = 1.0; bh = 0.48
-dy = 0.25
-P = {'ENTRY': (0.45, 2.25 + dy), 'KICK': (1.95, 1.45 + dy), 'RUN': (4.35, 1.45 + dy), 'PULSE': (1.95, 3.05 + dy), 'HOLD': (4.35, 3.05 + dy)}
-for k, (x, y) in P.items():
-    box(s, x, y, bw, bh, [k, '그 외 → HOLD'] if k == 'ENTRY' else k, 10.5, fill=SHADE if k == 'HOLD' else WHITE)
-ex, ey = P['ENTRY']
-D.arrow(s, [(ex + 0.5, ey), (ex + 0.5, 1.69 + dy), (1.95, 1.69 + dy)]); lab(s, 0.5, 1.4 + dy, 1.0, '|e| > 15°', 8.5, GREY)
-D.arrow(s, [(ex + 0.5, ey + bh), (ex + 0.5, 3.29 + dy), (1.95, 3.29 + dy)]); lab(s, 0.5, 3.36 + dy, 1.4, '2° < |e| ≤ 15°', 8.5, GREY)
-D.arrow(s, [(2.95, 1.58 + dy), (4.35, 1.58 + dy)]); lab(s, 3.0, 1.35 + dy, 1.4, 's·r > 3°/s ×2', 8.5, GREY)
-D.arrow(s, [(4.35, 1.82 + dy), (2.95, 1.82 + dy)]); lab(s, 3.05, 1.84 + dy, 1.3, '정체 0.5 s', 8.5, GREY)
-D.arrow(s, [(4.85, 1.93 + dy), (4.85, 3.05 + dy)]); lab(s, 4.9, 2.35 + dy, 0.6, 'CUT', 8.5, INK, MONO)
-D.arrow(s, [(2.75, 1.93 + dy), (4.45, 3.05 + dy)]); lab(s, 3.2, 2.42 + dy, 0.6, 'CUT', 8.5, INK, MONO)
-D.arrow(s, [(2.95, 3.2 + dy), (4.35, 3.2 + dy)]); lab(s, 3.05, 2.97 + dy, 1.4, 't_p 또는 CUT', 8.5, GREY)
-D.arrow(s, [(4.35, 3.42 + dy), (2.95, 3.42 + dy)]); lab(s, 3.0, 3.45 + dy, 1.5, '재시작 |e| ≤ 15°', 8.5, GREY)
-D.arrow(s, [(5.35, 3.29 + dy), (5.75, 3.29 + dy), (5.75, 1.3 + dy), (2.45, 1.3 + dy), (2.45, 1.45 + dy)]); lab(s, 3.6, 1.06 + dy, 1.75, '재시작 |e| > 15°', 8.5, GREY)
-D.table(s, [['기호', '의미', '값'],
-            ['u_k0, u̇_k, u_kmax', 'KICK 초기·램프·최대', '175 µs, 60 µs/s, 280 µs'],
-            ['u_run', 'RUN 수준', '140 µs'],
-            ['u_p, t_p, t_w', '펄스 수준·폭·HOLD 대기', '205 µs, 0.12 s, 0.35 s'],
-            ['∆u_p, u_pmax', '펄스 상승폭(이동 < 0.3°)·최대', '15 µs, 250 µs'],
-            ['e_l0, t_l', '예측 컷 기본각·리드 시간', '0.5°, 0.20 s'],
-            ['r_b, r_st', '역회전 컷, 정지 판정', '2 °/s, 2 °/s'],
-            ['c_ccw, c_cw, k_u', '역변환 상수 (데드밴드 평균, 2P_e)', '52.5, 57.5, 680 µs']],
-        6.2, 1.35, 6.68, [1.7, 3.0, 1.98], 10, 0.3)
-eqs(s, [E(r'\text{CUT}:\quad s\,e<e_{l0}+t_l\max(0,\ s\,r)\ \ \vee\ \ s\,r<-r_b'),
-        E(r'u_{KICK}=\min\left(u_{k,max},\ u_{k0}+\dot u_k\,t_k\right),\quad u_{RUN}=u_{run},\quad u_{PULSE}=\min\left(u_{p,max},\ \max(u_p,\ \bar u)\right)'),
-        E(r'W=s\,\frac{\max(0,\ u-c_s)}{k_u}\ \ (u>0),\qquad c_s=\begin{cases}c_{ccw}=(DB_{R,f}+DB_{L,r})/2 & s>0\\ c_{cw}=(DB_{L,f}+DB_{R,r})/2 & s<0\end{cases},\quad k_u=2P_e'),
-        B('e = e_ψ [°], r = ω_m [°/s] (ZK 요율), s = sgn(e) 는 시작·재시작 때 고정')],
-    0.45, 3.9, 6.3, 6.9, scale=1.3, size=11)
-code(s, 6.9, 3.9, 5.98, 3.0,
-     ['if !turning: phase = 0 ; W = W_guard ; return',
-      'if pwm_hold: phase = ENTRY',
-      'ENTRY: s = sgn(e); |e|>15 -> KICK; |e|>2 -> PULSE; else HOLD',
-      'KICK : u = min(280, 175 + 60*t)',
-      '       s*r > 3 deg/s on 2 new samples -> RUN; CUT -> HOLD',
-      'RUN  : u = 140 ; s*r < 3 deg/s > 0.5 s -> KICK',
-      '       CUT -> HOLD (u = 0)',
-      'PULSE: u = level for 0.12 s (CUT -> u = 0) -> HOLD',
-      'HOLD : u = 0 ; after 0.35 s, if |e| > 2 && |r| < 2 deg/s:',
-      '       s = sgn(e); |e|>15 -> KICK; else PULSE (level += 15)',
-      'W = u > 0 ? s*max(0, u - c_s)/680 : 0 ; exit_ok = |r| < 2'], 9.0)
+# ---------------------------------------------------------------- III-4 line law
+s = D.slide('직선 경로 추종: 유도 법칙', '전진 오차는 속도 명령, 횡오차와 heading 오차는 요 각속도 명령에 반영함', ['Line tracking'],
+            note='기준점이 구간 끝에 도달하면 기준 속도를 0 으로 두어 위치 정지형으로 접근함. 출력 포화 뒤 요 각속도 명령에 궤도 반폭을 곱해 조향 단위로 바꿈.')
+y = eqs(s, [r'v_c=v_r\cos e_\psi+K_x\,\mathrm{sat}_{e_{max}}(e_x),\qquad v_r=\begin{cases}v_{ref} & s_r<L\\ 0 & s_r=L\end{cases}',
+            r'\omega_c=K_y\,e_y+K_\psi\sin e_\psi',
+            r'v_c\leftarrow\mathrm{sat}_{[0,\ 0.15]}(v_c),\qquad \omega_c\leftarrow\mathrm{sat}_{45^\circ/\mathrm{s}}(\omega_c)'],
+        0.45, 1.35, 6.4, 0.15, 1.4)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$v_{ref}$', '기준 속도', '0.15 m/s'],
+               [r'$\psi_{ff}$', 'crab 각 피드포워드', '2.5°'],
+               [r'$K_x,\ K_y,\ K_\psi$', '전진·횡·heading 이득', '0.8 /s, 2 rad/(s·m), 3.0 /s'],
+               [r'$e_{max}$', '전진 오차 포화', '0.05 m'],
+               [r'$t_0$', '구간 진입 시각 (선회 종료)', '–']],
+            0.45, y + 0.05, 6.4, [1.6, 2.6, 2.2], 10.5, 0.37)
+D.alg(s, 'alg5', 5, 'Virtual reference point tracking (every $T_s$)',
+      [r'\Require $\mathbf{w}_1,\mathbf{w}_2$, pose $(\mathbf{p},\psi)$, time $t$, segment start $t_0$',
+       r'\State $\mathbf{d}\gets\mathbf{w}_2-\mathbf{w}_1$; $L\gets\|\mathbf{d}\|$; $\psi_P\gets\mathrm{atan2}(d_2,d_1)$',
+       r'\State $s_r\gets\min(v_{ref}\max(0,t-t_0),L)$; $\mathbf{p}_r\gets\mathbf{w}_1+s_r\mathbf{t}$',
+       r'\State $v_r\gets v_{ref}$ \textbf{if} $s_r<L$ \textbf{else} $0$',
+       r'\State $[e_x,e_y]^{\top}\gets R(\psi)^{\top}(\mathbf{p}_r-\mathbf{p})$; $e_\psi\gets\mathrm{wrap}(\psi_P+\psi_{ff}-\psi)$',
+       r'\State $v_c\gets v_r\cos e_\psi+K_x\,\mathrm{sat}_{e_{max}}(e_x)$',
+       r'\State $\omega_c\gets K_ye_y+K_\psi\sin e_\psi$',
+       r'\State saturate $v_c,\omega_c$; $s_{rem}\gets(\mathbf{w}_2-\mathbf{p})^{\top}\mathbf{t}$',
+       r'\Ensure $(v_c,\omega_c)$; the segment ends when $s_{rem}<\epsilon_w$'],
+      7.05, 1.35, 5.83, 3.2)
+D.code(s, 'code_line', excerpt('Line_Tracking_ModeTBH.m', 'd_traj     = min(', 'omega_cmd = KY'), 7.05, 4.3, 5.83, 2.6,
+       'MATLAB Function excerpt: Line\\_Tracking\\_Mode (Simulink)')
 
-# =============================================================== C7 Speed loop
-s = D.slide('Speed_Loop: 명령 평활과 PI + 피드포워드', '전진 명령 v_cmd → 경사 제한 + 1.5 Hz LPF → v_s → PI + FF → V', ['Speed_Loop'],
-            note='명령은 가속 한계와 저역통과로 모서리를 둥글게 만든 뒤 피드포워드와 PI 로 V 를 만듦. 회전·정지 중에는 적분기를 비우고 피드포워드만 씀. 같은 상자에서 요율을 3 Hz 로 걸러 PID3 에 줌.')
-y = 1.95; h = 0.62; yc = y + h / 2
-D.arrow(s, [(0.5, yc), (1.0, yc)]); D.sig(s, r'v_{cmd}', 0.45, yc - 0.4, 1.0)
-D.block(s, 1.0, y, 1.45, h, 'rate limit', r'a_{up},\ a_{dn}', sc=0.95)
-D.arrow(s, [(2.45, yc), (2.85, yc)]); D.sig(s, r'v_r', 2.5, yc - 0.38, 1.0)
-D.block(s, 2.85, y, 1.25, h, 'LPF', r'f_v=1.5\,\mathrm{Hz}', sc=0.85)
-D.arrow(s, [(4.1, yc), (5.0, yc)]); D.sig(s, r'v_s', 4.35, yc - 0.38, 1.0)
-dot(s, 4.6, yc, 0.03)
-D.arrow(s, [(4.6, yc), (4.6, y - 0.3), (7.25, y - 0.3), (7.25, yc - 0.13)])
-D.block(s, 5.6, y - 0.62, 0.9, 0.5, None, r'K_{FF}', sc=1.0)
-D.sumj(s, 5.13, yc, signs='+-'); D.arrow(s, [(5.26, yc), (5.75, yc)])
-D.block(s, 5.75, y, 1.05, h, 'PI', r'K_p+\frac{K_i}{s}', sc=0.85, fill=WHITE)
-D.arrow(s, [(6.8, yc), (7.12, yc)]); D.sumj(s, 7.25, yc, signs='++')
-D.arrow(s, [(7.38, yc), (7.75, yc)]); D.block(s, 7.75, y, 1.1, h, 'sat', r'[-0.2,\ 0.5]', sc=0.85)
-D.arrow(s, [(8.85, yc), (9.4, yc)]); D.sig(s, r'V', 9.0, yc - 0.38, 1.1)
-D.arrow(s, [(6.1, yc + 0.95), (5.13, yc + 0.95), (5.13, yc + 0.13)]); D.sig(s, r'u', 6.15, yc + 0.8, 1.1)
-lab(s, 9.5, y - 0.05, 3.4, 'reset (Turning ∨ Stop): x_i = 0, V = sat(K_FF v_s)\nvel_ok = 0: V = sat(K_FF v_s), 적분 정지', 9.5, GREY, h=0.5)
-eqs(s, [E(r'v_r\leftarrow v_r+\mathrm{sat}_{[-a_{dn}T_s,\ a_{up}T_s]}(v_{cmd}-v_r),\qquad v_s\leftarrow a\,v_s+(1-a)\,v_r,\quad a=e^{-2\pi f_vT_s}'),
-        E(r'V=\begin{cases}\mathrm{sat}(K_{FF}v_s) & \mathrm{reset},\ |v_s|\ge10^{-3}\\ 0 & \mathrm{reset},\ |v_s|<10^{-3}\\ \mathrm{sat}(K_{FF}v_s) & \neg\,k_{vel}\\ \mathrm{sat}\left(K_{FF}v_s+K_p(v_s-u)+x_i\right) & \text{otherwise}\end{cases}'),
-        E(r'x_i\leftarrow\mathrm{sat}_{I_{max}}\left(x_i+K_iT_s(v_s-u)\right),\qquad W_{act}=k_w\,\omega_f')],
-    0.45, 3.4, 7.3, 5.6, scale=1.32)
-code(s, 0.45, 5.65, 7.3, 1.25,
-     ['v_s = rate-limit(v_cmd; 0.15/0.30, 0.50 in Turn/Stop) -> LPF 1.5 Hz',
-      'if turn_or_stop: xi = 0 ; V = |v_s| >= 1e-3 ? sat(KFF*v_s) : 0',
-      'if !vel_ok     : V = sat(KFF*v_s)                (integrator held)',
-      'V = sat(KFF*v_s + KP*(v_s - u) + xi, [-0.2, 0.5])',
-      'if !pwm_hold, not pushing saturation: xi = sat(xi + KI*Ts*(v_s-u), 0.2)',
-      'w_f = LPF_3Hz(rate_ctrl) ; W_cmd = [u ; k_w*w_f]'], 9.0)
-D.table(s, [['기호', '의미', '값'],
-            ['a_up, a_dn', '가속·감속 한계 (Goto/Line)', '0.15, 0.30 m/s²'],
-            ['a_up = a_dn', N('Turning/Stop A_STOP'), '0.50 m/s²'],
-            ['f_v', '모서리 둥글림 LPF', '1.5 Hz'],
-            ['K_FF, K_p, K_i', 'spd.KFF, KP, KI', '1.0, 0.3, 0.5 /s'],
-            ['V_pos, V_neg', '출력 한계 (제동 허용)', '0.5, 0.2'],
-            ['I_max', '적분 한계', '0.2'],
-            ['f_c', '요율 LPF ctrl.fc_w', '3 Hz'],
-            ['스냅', '목표 0, |v_s| < 10⁻³', 'v_r = v_s = 0']],
-        7.95, 3.4, 4.93, [1.35, 2.2, 1.38], 10.5, 0.33)
-D.flow(s, [B('V = 0.5 가 PWM 진폭 P_e 전부 (calc_pwm_v2 에서 /0.5)')], x=7.95, y=6.5, w=4.93, size=10.5, bottom=6.95)
+# ---------------------------------------------------------------- III-5 point turn target
+s = D.slide('제자리 선회: 목표 heading 과 선회 방향', '다음 구간의 목표 heading 을 직선 추종과 같은 기준으로 정함', ['Point turn'],
+            note='150° 를 넘는 선회는 항상 시계 방향으로 수행함. 이후 오차가 90° 안으로 들어올 때까지 같은 가지를 따라 연속 추적함.')
+y = eqs(s, [r'\psi_d=\mathrm{atan2}(d_2,\,d_1)+\psi_{ff},\qquad e_\psi=\mathrm{wrap}(\psi_d-\psi)',
+            r'e_\psi>\frac{5\pi}{6}\ \ \Rightarrow\ \ e_\psi\leftarrow e_\psi-2\pi\quad(\mathrm{clockwise\ until}\ |e_\psi|<\pi/2)',
+            r'e_f=(\mathbf{w}_1-\mathbf{p})^{\top}\mathbf{f}(\psi),\qquad v_c=\mathrm{sat}_{V_h}\left(K_h\,\mathrm{dz}_{\delta_h}(e_f)\right)'],
+        0.45, 1.35, 6.6, 0.15, 1.4)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$\psi_d$', '목표 heading (= 직선 추종 기준)', '–'],
+               [r'$5\pi/6$', '시계 방향 강제 문턱', '150°'],
+               [r'$K_h,\ V_h,\ \delta_h$', '모서리 위치 유지 이득·속도 한계·불감대', '0.5 /s, 0.03 m/s, 5 mm'],
+               [r'$\mathrm{dz}_\delta(\cdot)$', '불감대 함수 (구간 안 0)', '–']],
+            0.45, y + 0.1, 6.6, [1.6, 3.3, 1.7], 10.5, 0.4)
+bullets(s, ['목표 heading 과 직선 추종의 heading 기준이 같으므로 선회 종료 직후 heading 계단이 없음',
+            '선회 중 차체 전진축 방향의 모서리 위치 오차만 작은 속도로 보정',
+            '선회 구동 자체는 다음 장의 상태기계가 담당'], 0.45, y + 2.3, 6.6, 11.5)
+D.alg(s, 'alg6', 6, 'Point-turn target and direction',
+      [r'\Require $\mathbf{w}_1,\mathbf{w}_2$, pose $(\mathbf{p},\psi)$',
+       r'\State $\psi_d\gets\mathrm{atan2}(d_2,d_1)+\psi_{ff}$; $e\gets\mathrm{wrap}(\psi_d-\psi)$',
+       r'\If{forced clockwise}',
+       r'  \State follow $e$ unwrapped; release when $|e|<\pi/2$',
+       r'\ElsIf{$e>5\pi/6$}',
+       r'  \State $e\gets e-2\pi$; set forced clockwise',
+       r'\EndIf',
+       r'\State $e_f\gets(\mathbf{w}_1-\mathbf{p})^{\top}\mathbf{f}(\psi)$; $v_c\gets\mathrm{sat}_{V_h}(K_h\,\mathrm{dz}_{\delta_h}(e_f))$',
+       r'\Ensure heading error $e_\psi=e$, hold speed $v_c$'],
+      7.3, 1.35, 5.58, 2.9)
+D.code(s, 'code_turn', excerpt('Turning_Straight_Mode.m', 'raw = th_err;', 'fz_e = raw - sgn(raw)', '    th_err = fz_e;\nend'),
+       7.3, 4.2, 5.58, 2.7, 'MATLAB Function excerpt: Turning\\_Straight\\_Mode (Simulink)')
 
-# =============================================================== C8 PWM
-s = D.slide('PWM_Out: 회전 우선 배분과 데드밴드 보상', '(V, W) → 좌우 PWM [µs]. 회전이 진폭을 먼저 차지하고 전진은 남는 몫', ['PWM_Out', 'calc_pwm_v2'],
-            note='W 가 양수이면 오른쪽 궤도가 빨라 반시계 회전함. 데드밴드 보상은 방향별 값이며 부호 전환 근처는 20 µs 램프로 연속하게 함. 오른쪽 모터는 장착 방향이 반대라 1500 에서 뺌.')
-eqs(s, [E(r'P_e=P-\max(DB),\quad v=\mathrm{sat}_1\left(\frac{V}{0.5}\right),\quad w=\mathrm{sat}_1\left(\frac{W}{0.5}\right),\quad S=\mathrm{sat}_{c_tP_e}(\sigma_s\,w\,P_e),\quad T=\mathrm{sat}_{P_e-|S|}(\sigma_t\,v\,P_e)'),
-        E(r'L=T-S,\quad R=T+S,\qquad L^{\prime}=L+DB_L(\mathrm{sgn}(L))\,\mathrm{sat}_1\left(\frac{L}{\varepsilon}\right),\quad R^{\prime}=R+DB_R(\mathrm{sgn}(R))\,\mathrm{sat}_1\left(\frac{R}{\varepsilon}\right)'),
-        E(r'\mathrm{PWM}_L=\mathrm{sat}_{[1100,\,1900]}(1500+L^{\prime}),\qquad \mathrm{PWM}_R=\mathrm{sat}_{[1100,\,1900]}(1500-R^{\prime})')],
-    0.45, 1.3, 12.43, 3.2, scale=1.5)
-code(s, 0.45, 3.35, 7.3, 2.6,
-     ['Pe = 400 - max(DB)                         # 340 us',
-      'v = sat(V/0.5, 1) ; w = sat(W/0.5, 1)',
-      'S = sat(steer_sign*w*Pe, turn_cap*Pe)      # turn first',
-      'T = sat(throttle_sign*v*Pe, Pe - |S|)      # forward: the rest',
-      'L = T - S ; R = T + S',
-      "L' = L + DB_L(sgn L)*sat(L/20, 1) ; R' = R + DB_R(sgn R)*sat(R/20, 1)",
-      "PWM_L = sat(1500 + L', 1100, 1900) ; PWM_R = sat(1500 - R', 1100, 1900)",
-      'if pwm_hold: PWM_L = PWM_R = 1500',
-      'publish at 20 Hz (Rate Transition 0.05 s)'], 9.2)
-D.table(s, [['기호', '의미', '값'],
-            ['P', '중립 주변 진폭 pwm.P', '400 µs'],
-            ['DB', '[L 전진, L 후진, R 전진, R 후진]', '[60, 45, 60, 55] µs'],
-            ['P_e', '보상 후 여유', '340 µs'],
-            ['ε', '보상 부호 전환 램프 EPS', '20 µs'],
-            ['c_t', 'turn_cap (회전 몫 상한)', '1'],
-            ['σ_t, σ_s', 'throttle_sign, steer_sign', '+1, +1'],
-            ['DB_L(·), DB_R(·)', 'L, R ≥ 0 이면 전진값, 아니면 후진값', '–']],
-        7.95, 3.35, 4.93, [1.4, 2.3, 1.23], 10.5, 0.36)
-D.flow(s, [B('W > 0 → 오른쪽 궤도가 빠름 → 반시계(CCW, ψ 증가). 오른쪽 모터는 1500 − R′ (반전)'),
-           B('turn_track_fb 의 궤도 보정 dL = dR = 0 (로그 전용). PWM 범위 1100–1900 µs, 중립 1500')], y=6.05, w=7.3, size=11, bottom=6.9)
+# ---------------------------------------------------------------- III-6 turn actuation state machine
+s = D.slide('제자리 선회: 구동 상태기계', '정지마찰을 넘는 출발 펄스, 유지 구동, 예측 정지, 미세 펄스', ['Point turn'],
+            note='궤도 로봇은 제자리 선회의 정지마찰이 커서 작은 명령으로는 움직이지 않음. 큰 출발 구동량으로 시작하고, 움직이면 낮은 수준으로 유지하며, 남은 각이 예측 정지각보다 작으면 끊음. 작은 오차는 펄스로 맞춤.')
+bw, bh = 1.15, 0.5
+oy = 0.3
+P = {'ENTRY': (0.6, 2.35 + oy), 'KICK': (2.4, 1.55 + oy), 'RUN': (5.0, 1.55 + oy), 'PULSE': (2.4, 3.15 + oy), 'HOLD': (5.0, 3.15 + oy)}
+for k_, (x, y_) in P.items():
+    D.rect(s, x, y_, bw, bh, fill=SHADE if k_ == 'HOLD' else WHITE, line=INK, lw=1.0)
+    D.text(s, x, y_, bw, bh, k_, 11.5, True, color=INK, font=TNR, align=PP_ALIGN.CENTER, anchor=MSO_ANCHOR.MIDDLE)
+ex_, ey_ = P['ENTRY']
+D.arrow(s, [(ex_ + 0.55, ey_), (ex_ + 0.55, 1.8 + oy), (2.4, 1.8 + oy)]); D.lbl(s, r'|e_\psi|>15^\circ', 1.75, 1.62 + oy, 0.85, 'c')
+D.arrow(s, [(ex_ + 0.55, ey_ + bh), (ex_ + 0.55, 3.4 + oy), (2.4, 3.4 + oy)]); D.lbl(s, r'2^\circ<|e_\psi|\le15^\circ', 1.6, 3.6 + oy, 0.85, 'c')
+D.arrow(s, [(3.55, 1.68 + oy), (5.0, 1.68 + oy)]); D.lbl(s, r's\,\omega_m>3^\circ/\mathrm{s}', 4.27, 1.5 + oy, 0.8)
+D.arrow(s, [(5.0, 1.93 + oy), (3.55, 1.93 + oy)]); D.text(s, 3.6, 1.95 + oy, 1.4, 0.25, '정체 0.5 s', 9.5, color=GREY, align=PP_ALIGN.CENTER)
+D.arrow(s, [(5.55, 2.05 + oy), (5.55, 3.15 + oy)]); D.text(s, 5.6, 2.45 + oy, 0.8, 0.25, '정지 예측', 9.5, color=GREY)
+D.arrow(s, [(3.3, 2.05 + oy), (5.1, 3.15 + oy)]); D.text(s, 3.0, 2.6 + oy, 0.9, 0.25, '정지 예측', 9.5, color=GREY)
+D.arrow(s, [(3.55, 3.3 + oy), (5.0, 3.3 + oy)]); D.text(s, 3.6, 3.03 + oy, 1.4, 0.25, '펄스 폭 경과', 9.5, color=GREY, align=PP_ALIGN.CENTER)
+D.arrow(s, [(5.0, 3.52 + oy), (3.55, 3.52 + oy)]); D.text(s, 3.6, 3.55 + oy, 1.4, 0.25, '재시작 (소각)', 9.5, color=GREY, align=PP_ALIGN.CENTER)
+D.arrow(s, [(6.15, 3.4 + oy), (6.5, 3.4 + oy), (6.5, 1.3 + oy), (2.95, 1.3 + oy), (2.95, 1.55 + oy)]); D.text(s, 4.9, 1.33, 1.6, 0.25, '재시작 (대각)', 9.5, color=GREY, align=PP_ALIGN.CENTER)
+y = eqs(s, [r'\mathrm{cut}:\ \ s\,e_\psi<e_{l}+t_{l}\max(0,\,s\,\omega_m)\ \ \vee\ \ s\,\omega_m<-r_b',
+            r'u_{K}=\min\left(u_{K,max},\ u_{K,0}+\dot u_K\,t_K\right),\quad u_{R}=u_{run},\quad u_{P}=\min\left(u_{P,max},\ u_{P,0}+j\,\Delta u_P\right)',
+            r'W=s\,\frac{\max(0,\ u-c_s)}{k_u},\qquad k_u=2P_e,\qquad s=\mathrm{sgn}(e_\psi)\ \ (\mathrm{fixed\ at\ start})'],
+        0.45, 4.45, 6.6, 0.12, 1.25)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$u_{K,0},\ \dot u_K,\ u_{K,max}$', '출발 구동량 초기·증가율·최대', '175 µs, 60 µs/s, 280 µs'],
+               [r'$u_{run}$', '유지 구동량', '140 µs'],
+               [r'$u_{P,0},\ \Delta u_P,\ u_{P,max}$', '펄스 구동량 초기·증가·최대', '205, 15, 250 µs'],
+               [r'$e_l,\ t_l,\ r_b$', '예측 정지 기본각·예측 시간·역회전 문턱', '0.5°, 0.20 s, 2°/s'],
+               [r'$c_s$', '방향별 불감대 보상 (반시계·시계)', '52.5, 57.5 µs'],
+               [r'$P_e$', '유효 PWM 진폭', '340 µs']],
+            7.3, 1.35, 5.58, [2.1, 2.3, 1.18], 10, 0.38)
+D.alg(s, 'alg7', 7, 'Point-turn actuation state machine',
+      [r'\Require heading error $e_\psi$, yaw rate $\omega_m$, hold flag $h$',
+       r'\State Entry: $s\gets\mathrm{sgn}(e_\psi)$; Kick if $|e_\psi|>15^\circ$, Pulse if $|e_\psi|>2^\circ$, else Hold',
+       r'\State Kick: ramp $u$; Run after two samples of $s\,\omega_m>3^\circ/$s; Hold on cut',
+       r'\State Run: $u\gets u_{run}$; Kick if stalled for 0.5 s; Hold on cut',
+       r'\State Pulse: $u\gets u_P$ for 0.12 s, then Hold',
+       r'\State Hold: $u\gets0$; after 0.35 s restart if $|e_\psi|>2^\circ$ and $|\omega_m|<2^\circ/$s',
+       r'\Ensure steering effort $W$ (replaces the yaw-rate PI output during the turn)'],
+      7.3, 4.15, 5.58, 2.75)
 
-# =============================================================== C9 XY pen
-s = D.slide('XY_PenCtrl: 펜 끝을 직선 위에 두는 스테이지 목표', '펜 명목점의 직선 위 수선의 발을 차체 좌표로 옮겨 Zaber XY 스테이지 변위 [mm] 로 지령', ['XY_PenCtrl'],
-            note='로봇 제어와는 독립임. Line 중이고 두 번째 구간 이상일 때만 보정하고, 그 외에는 스테이지 중앙을 유지함. 명령은 0–50 mm 클램프와 30 mm/s 속도 제한을 거침. r_pen0 은 아직 실측 검증되지 않은 값임.')
-eqs(s, [E(r'\mathbf{d}=\mathbf{r}_{pen0}-\mathbf{r}_{tag},\quad \mathbf{c}_0=\mathbf{p}_{tag}+R(\psi)\,\mathbf{d},\quad \hat{\mathbf{u}}=\frac{\mathbf{w}_2-\mathbf{w}_1}{\|\mathbf{w}_2-\mathbf{w}_1\|},\quad \mathbf{p}^{*}=\mathbf{w}_1+\left(\hat{\mathbf{u}}^{\top}(\mathbf{c}_0-\mathbf{w}_1)\right)\hat{\mathbf{u}}'),
-        E(r'\mathbf{s}^{*}=\begin{cases}\mathbf{c}_s+1000\left(R(\psi)^{\top}(\mathbf{p}^{*}-\mathbf{p}_{tag})-\mathbf{d}\right) & \text{Line}\ \wedge\ \mathrm{idx}\ge i_{xy}\\ \mathbf{c}_s & \text{otherwise}\end{cases}'),
-        E(r'\mathbf{s}_{cmd}[k]=\mathbf{s}_{cmd}[k-1]+\mathrm{sat}_{\rho T_s}\left(\mathrm{sat}_{[s_{lo},\,s_{hi}]}(\mathbf{s}^{*})-\mathbf{s}_{cmd}[k-1]\right)')],
-    0.45, 1.3, 12.43, 3.75, scale=1.5)
-code(s, 0.45, 3.95, 7.3, 2.1,
-     ['md = mode ; if wp_idx < first_wp: md(Line) = 0',
-      'if md(Line):',
-      '   c0 = p_tag + R(yaw)*(r_pen0 - tag_offset)',
-      '   p* = foot of c0 on line WP1-WP2',
-      "   s* = c + 1000*(R(yaw)'*(p* - p_tag) - (r_pen0 - tag_offset))",
-      'else: s* = c (stage centre)',
-      's_cmd = s_last + sat(clamp(s*, 0..50) - s_last, +-30 mm/s * 0.01 s)'], 9.2)
-D.table(s, [['기호', '의미', '값'],
-            ['r_pen0', '스테이지 중앙일 때 펜 끝 [전진, 왼쪽]', '[0.02467, 0.00204] m'],
-            ['c_s', '스테이지 중앙', '[25.4, 25.4] mm'],
-            ['[s_lo, s_hi]', '명령 클램프', '[0, 50] mm'],
-            ['ρ', '속도 제한', '30 mm/s'],
-            ['i_xy', 'first_wp (시작점→WP1 펜 정지)', '2'],
-            ['s*, s_cmd', '[X 전진; Y 왼쪽] mm', '20 Hz 발행']],
-        7.95, 3.95, 4.93, [1.15, 2.45, 1.33], 10.5, 0.36)
-D.flow(s, [B('p* 는 펜 명목점 c₀ 의 직선 위 수선의 발, s* 는 그 점을 차체 좌표로 옮긴 스테이지 변위'),
-           B('입력 위치는 회전중심이 아닌 태그 위치 p_tag (PF_Switch 출력). 로봇 제어에는 영향 없음')], y=6.15, w=12.43, size=11, bottom=6.9)
+# ---------------------------------------------------------------- III-7 yaw-rate PI
+s = D.slide('요 각속도 PI 제어', '시작점 접근과 직선 추종에서 요 각속도 명령을 추종하는 조향 구동량', ['Yaw-rate loop'],
+            note='이산 병렬형 PI, 출력 제한 0.5, 적분 clamping. 측정은 쿼터니언 비틀림 각 미분을 3 Hz 로 거른 값. 직선 추종 진입·이탈 순간 적분기를 0 으로 둠.')
+y0 = 1.95; hh = 0.75; yc = y0 + hh / 2
+D.lbl(s, r'\omega_c', 0.55, yc - 0.32, 1.0, 'l'); D.arrow(s, [(0.5, yc), (1.0, yc)])
+D.block(s, 1.0, y0, 1.15, hh, None, r'\mathrm{sat}_{45^\circ/\mathrm{s}}', sc=0.9)
+D.arrow(s, [(2.15, yc), (2.45, yc)]); D.block(s, 2.45, y0, 0.75, hh, None, r'k_w', sc=1.1)
+D.arrow(s, [(3.2, yc), (3.62, yc)]); D.sumj(s, 3.75, yc, signs='+-')
+D.arrow(s, [(3.88, yc), (4.45, yc)]); D.lbl(s, r'e_\omega', 4.15, yc - 0.3, 1.0)
+D.block(s, 4.45, y0 - 0.05, 1.8, hh + 0.1, None, r'K_P+\frac{K_IT_s}{z-1}', fill=GOLD, sc=0.95)
+D.arrow(s, [(6.25, yc), (6.6, yc)]); D.block(s, 6.6, y0, 1.0, hh, None, r'\mathrm{sat}_{0.5}', sc=1.0)
+D.arrow(s, [(7.6, yc), (8.2, yc)]); D.lbl(s, r'W', 7.9, yc - 0.3, 1.1)
+blk(s, 8.2, y0, 1.9, hh, '선회 중 대체', None, size=10.5)
+D.arrow(s, [(10.1, yc), (10.5, yc)]); blk(s, 10.5, y0, 2.0, hh, '궤도 PWM 배분', None, size=10.5)
+yl = y0 + hh + 0.7
+D.block(s, 4.05, yl, 0.7, 0.6, None, r'k_w', sc=1.1)
+D.block(s, 5.05, yl, 1.45, 0.6, None, r'\frac{1}{\tau_fs+1}', sc=0.9)
+D.arrow(s, [(7.5, yl + 0.3), (6.5, yl + 0.3)]); D.lbl(s, r'\omega_m', 7.6, yl + 0.3, 1.0, 'l')
+D.arrow(s, [(5.05, yl + 0.3), (4.75, yl + 0.3)]); D.arrow(s, [(4.05, yl + 0.3), (3.75, yl + 0.3), (3.75, yc + 0.13)])
+D.lbl(s, r'\omega_f', 4.9, yl - 0.18, 0.85)
+note(s, 8.2, y0 + hh + 0.12, 4.3, '제자리 선회 중에는 Alg. 7 의 구동량으로 대체', 10)
+y = eqs(s, [r'e_\omega[k]=k_w\left(\mathrm{sat}_{45^\circ/\mathrm{s}}(\omega_c[k])-\omega_f[k]\right),\qquad \omega_f[k]=a\,\omega_f[k-1]+(1-a)\,\omega_m[k],\quad a=e^{-2\pi f_cT_s}',
+            r'W[k]=\mathrm{sat}_{0.5}\left(K_Pe_\omega[k]+\xi_\omega[k]\right),\qquad \xi_\omega[k+1]=\xi_\omega[k]+K_IT_s\,e_\omega[k]\quad(\mathrm{clamping})'],
+        0.45, 4.3, 7.8, 0.15, 1.35)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$K_P,\ K_I$', '비례·적분 이득', '6, 3 /s'],
+               [r'$k_w$', '궤도 반폭 (각속도 → 궤도 속도차)', '0.1443 m'],
+               [r'$f_c$', '측정 저역통과 차단 주파수', '3 Hz'],
+               [r'$W=0.5$', 'PWM 차동 진폭 전부', '340 µs']],
+            8.45, 4.3, 4.43, [1.2, 2.1, 1.13], 10.5, 0.4)
+bullets(s, ['적분기 초기화: 직선 추종 진입·이탈 순간', '안티와인드업: 출력 포화 시 적분 정지 (clamping)'], 0.45, 5.75, 7.8, 11.5)
 
-# =============================================================== PART D
-D.section('Part D', '파라미터와\n결과', ['주요 수치', 'v9 대 v10', '미확인 사항', '참고문헌'],
-          pic=os.path.join(IMG10, 'v10_vs_v9.png'), note='D 부는 수치 요약과 시뮬레이션 비교임.')
+# ---------------------------------------------------------------- III-8 speed loop
+s = D.slide('속도 제어: 명령 평활과 PI + 피드포워드', '가속 한계와 저역통과로 명령을 다듬은 뒤 피드포워드와 PI 로 전진 구동량 생성', ['Speed loop'],
+            note='선회·정지 중에는 적분기를 비우고 피드포워드만 사용함. 속도 측정 감시가 실패하면 적분을 멈추고 피드포워드만 사용함.')
+y0 = 1.95; hh = 0.65; yc = y0 + hh / 2
+D.lbl(s, r'v_c', 0.55, yc - 0.3, 1.0, 'l'); D.arrow(s, [(0.5, yc), (1.0, yc)])
+D.block(s, 1.0, y0, 1.5, hh, 'rate limit', None, size=11)
+D.arrow(s, [(2.5, yc), (2.9, yc)]); D.block(s, 2.9, y0, 1.35, hh, None, r'\frac{1}{\tau_vs+1}', sc=0.85)
+D.arrow(s, [(4.25, yc), (5.1, yc)]); D.lbl(s, r'v_s', 4.5, yc - 0.3, 1.0)
+D.rect(s, 4.67, yc - 0.03, 0.06, 0.06, fill=INK, line=INK, shape=MSO_SHAPE.OVAL)
+D.arrow(s, [(4.7, yc), (4.7, y0 - 0.35), (7.4, y0 - 0.35), (7.4, yc - 0.13)])
+D.block(s, 5.7, y0 - 0.62, 0.9, 0.5, None, r'K_{FF}', sc=1.0)
+D.sumj(s, 5.23, yc, signs='+-'); D.arrow(s, [(5.36, yc), (5.85, yc)])
+D.block(s, 5.85, y0, 1.1, hh, None, r'K_{P,v}+\frac{K_{I,v}}{s}', sc=0.8)
+D.arrow(s, [(6.95, yc), (7.27, yc)]); D.sumj(s, 7.4, yc, signs='++')
+D.arrow(s, [(7.53, yc), (7.9, yc)]); D.block(s, 7.9, y0, 1.2, hh, None, r'\mathrm{sat}_{[-0.2,\,0.5]}', sc=0.85)
+D.arrow(s, [(9.1, yc), (9.6, yc)]); D.lbl(s, r'V', 9.7, yc, 1.1, 'l')
+D.arrow(s, [(6.2, yc + 0.95), (5.23, yc + 0.95), (5.23, yc + 0.13)]); D.lbl(s, r'u', 6.3, yc + 0.95, 1.1, 'l')
+y = eqs(s, [r'v_r[k]=v_r[k-1]+\mathrm{sat}_{[-a_{dn}T_s,\ a_{up}T_s]}\left(v_c[k]-v_r[k-1]\right),\qquad v_s[k]=a_v\,v_s[k-1]+(1-a_v)\,v_r[k]',
+            r'V=\begin{cases}\mathrm{sat}(K_{FF}v_s) & \mathrm{turn\ or\ stop},\ \mathrm{or}\ \neg b_{vel}\\ \mathrm{sat}\left(K_{FF}v_s+K_{P,v}(v_s-u)+\xi_v\right) & \mathrm{otherwise}\end{cases}',
+            r'\xi_v\leftarrow\mathrm{sat}_{I_{max}}\left(\xi_v+K_{I,v}T_s(v_s-u)\right)'],
+        0.45, 3.45, 7.6, 0.13, 1.3)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$a_{up},\ a_{dn}$', '가속·감속 한계 (선회·정지 시 0.5)', '0.15, 0.30 m/s²'],
+               [r'$f_v$', '명령 저역통과 차단 주파수', '1.5 Hz'],
+               [r'$K_{FF},\ K_{P,v},\ K_{I,v}$', '피드포워드·비례·적분 이득', '1.0, 0.3, 0.5 /s'],
+               [r'$I_{max}$', '적분 한계', '0.2'],
+               [r'$V=0.5$', 'PWM 진폭 전부', '340 µs']],
+            8.3, 3.45, 4.58, [1.6, 2.0, 0.98], 10.5, 0.42)
+D.alg(s, 'alg8', 8, 'Speed loop',
+      [r'\Require command $v_c$, measured speed $u$, mode, flag $b_{vel}$',
+       r'\State rate-limit and low-pass $v_c$ to $v_s$',
+       r'\If{turn or stop} $\xi_v\gets0$; $V\gets\mathrm{sat}(K_{FF}v_s)$',
+       r'\ElsIf{$\neg b_{vel}$} $V\gets\mathrm{sat}(K_{FF}v_s)$ \Comment{integrator held}',
+       r'\Else\ $V\gets\mathrm{sat}(K_{FF}v_s+K_{P,v}(v_s-u)+\xi_v)$; update $\xi_v$',
+       r'\EndIf',
+       r'\Ensure throttle effort $V$'],
+      0.45, 4.9, 7.6, 2.0)
 
-# =============================================================== D1 parameters
-s = D.slide('주요 파라미터', 'params_internal.m · setup_run.m 기본값 (v10)', ['v10'],
-            note='모든 수치는 v10 파라미터 파일 기준임. 굵게 표시할 것은 v10 에서 바뀐 PID3 게인과 회전 목표 crab FF 두 가지임.')
-D.table(s, [['상자', '항목', '값'],
-            ['ZK_gate', 'gate_pos, gate_v, dt_min', '0.03 m, 0.5 m/s, 0.04 s'],
-            ['ZK_gate', 'stale_T, ok_T, 띠', '3.0 s, 1.0 s, [0, 0.4] m'],
-            ['PF_filter', 'τ, α, gate, reset', '4.0 s, 0.0125, 0.15 m, 0.5 m'],
-            ['PF_filter', 't_v_stale, t_fb, k_rc, v_h', '0.3 s, 2.0 s, 8, 0.01 m/s'],
-            ['heading_src', '창, 점프 필터, 요율 LPF', '1.0 s, 5° ×2, 0.05 s'],
-            ['tag_offset', 'r_f, r_l', '164.25 mm, −1.29 mm'],
-            ['Guards', 'T_READY, ORI_READY/STALE', '1.0 s, 0.5 s / 3.0 s'],
-            ['Guards', '회전 타임아웃', '25 s'],
-            ['Mission', 'WP 도달, 회전 체류/정착', '0.015 m, 1.0 s / 0.3 s, 2°'],
-            ['Mission', N('K_dist, K_yaw'), '1.0 /s, 0.5 /s']],
-        0.45, 1.35, 6.1, [1.45, 2.55, 2.1], 10.5, 0.45)
-D.table(s, [['상자', '항목', '값'],
-            ['Line', 'V_r, K_x, K_y, K_θ, e_max', '0.15 m/s, 0.8, 2, 3.0, 0.05 m'],
-            ['Line / Turning', 'CRAB_FF ψ_ff (I2)', '2.5°'],
-            ['PID3', 'K_P, K_I, 제한 (I1)', '6, 3 /s, ±0.5'],
-            ['PID3', 'k_w, f_c', '0.1443, 3 Hz'],
-            ['turn_ctrl', 'KICK / RUN / PULSE', '175→280 / 140 / 205→250 µs'],
-            ['turn_ctrl', '예측 컷, 정지 판정', '0.5° + 0.20 s·r, 2 °/s'],
-            ['Speed_Loop', 'K_FF, K_p, K_i, 범위', '1.0, 0.3, 0.5, [−0.2, 0.5]'],
-            ['Speed_Loop', 'a_up / a_dn / ' + N('A_STOP') + ', f_v', '0.15 / 0.30 / 0.50 m/s², 1.5 Hz'],
-            ['PWM_Out', 'P, P_e, DB, ε', '400, 340, [60 45 60 55], 20 µs'],
-            ['XY_PenCtrl', '클램프, 속도 제한, first_wp', '0–50 mm, 30 mm/s, 2']],
-        6.78, 1.35, 6.1, [1.45, 2.3, 2.35], 10.5, 0.45, hl={(2, 2): SHADE, (3, 2): SHADE})
-D.flow(s, [T('음영: v10 에서 바뀐 값 (I1 PID3 게인, I2 crab FF 를 회전 목표에 적용). 나머지는 v9 와 동일함. 안전 프리셋은 test (스텝 게이트 로그 전용).')], y=6.45, size=11.5, bottom=6.9)
+# =============================================================== PART IV
+D.section('Part IV', '구동과\n보조 장치', ['궤도 PWM 배분', 'XY 스테이지 펜 보정', '주요 파라미터', '참고문헌'],
+          pic=os.path.join(FIGD, 'g_robot_body.png'))
 
-# =============================================================== D2 results
-s = D.slide('결과: v9 대 v10', '동일 운동모델, ZK 톱니파 잡음 켬. 위: Line2 중심 횡오차, 가운데: 펜 끝, 아래: 첫 회전 heading', ['Simulation'],
-            cite='v10_vs_v9.png: improved 폐루프 실행. 펜 오차는 PenTrace 의 참값 기준.',
-            note='회전 시간은 2.62 s 에서 1.00 s 로, Line2 중심 횡오차 RMS 는 6.9 mm 에서 4.2 mm 로 줄었음. 펜 오차는 거의 같고, 최대값 8.17 mm 는 Line2 진입 순간의 값임. 잡음 0 에서 펜 RMS 는 0.76 대 0.77 mm.')
-D.img(s, os.path.join(IMG10, 'v10_vs_v9.png'), 0.45, 1.3, 6.4, 5.6)
-D.table(s, [['지표 (mm)', 'v9', 'v10'],
-            ['첫 제자리 회전 시간', '2.62 s', '1.00 s'],
-            ['회전 종료 heading', '−92.0°', '−87.7°'],
-            ['Line2 중심 RMS / 최대', '6.9 / 13.2', '4.2 / 6.8'],
-            ['펜 RMS / 최대', '2.22 / 6.19', '2.29 / 8.17'],
-            ['펜 RMS (잡음 0)', '0.76', '0.77']],
-        7.05, 1.35, 5.83, [2.6, 1.55, 1.6], 11, 0.34, hl={(1, 2): SHADE, (2, 2): SHADE, (3, 2): SHADE})
-D.table(s, [['그림에서', '읽는 것'],
-            ['위 (중심 횡오차)', 'v9 는 −13 mm 까지 벗어나 약 10 s 뒤 수렴. v10 은 0–7 mm 안에서 유지'],
-            ['가운데 (펜 끝)', '두 판이 거의 겹침. 스테이지 보정 후 남는 오차는 ZK 톱니파가 지배. v10 최대 8.2 mm 는 Line2 시작 순간 값'],
-            ['아래 (첫 회전)', 'v9 는 3.5 s 부터 계단식으로 −92° 까지 넘어감. v10 은 약 1 s 에 끝나고 목표 −87.5° (−90° + ψ_ff) 부근'],
-            ['원인', 'I1: 요율 루프 강화로 Line 의 heading 정착이 빨라짐. I2: 회전 목표 = Line 기준이라 진입 계단 없음']],
-        7.05, 3.6, 5.83, [1.5, 4.33], 10.5, 0.62)
+# ---------------------------------------------------------------- IV-1 PWM
+s = D.slide('궤도 PWM 배분: 조향 우선 배분과 불감대 보상', '조향이 PWM 진폭을 먼저 차지하고 전진은 남는 몫을 사용함', ['Allocation'],
+            note='조향 구동량이 양수이면 오른쪽 궤도가 빨라 반시계 방향으로 회전함. 불감대 보상은 방향별 값이며 부호 전환 부근은 20 µs 구간에서 선형으로 이어 붙임. 오른쪽 모터는 장착 방향이 반대라 1500 에서 뺌.')
+y = eqs(s, [r'P_e=P-\max(DB),\qquad \bar v=\mathrm{sat}_1\left(\frac{V}{0.5}\right),\qquad \bar w=\mathrm{sat}_1\left(\frac{W}{0.5}\right)',
+            r'S=\mathrm{sat}_{P_e}\left(\bar w\,P_e\right),\qquad T=\mathrm{sat}_{P_e-|S|}\left(\bar v\,P_e\right),\qquad L=T-S,\quad R=T+S',
+            r'L^{\prime}=L+DB_L(\mathrm{sgn}\,L)\,\mathrm{sat}_1\left(\frac{L}{\varepsilon}\right),\qquad R^{\prime}=R+DB_R(\mathrm{sgn}\,R)\,\mathrm{sat}_1\left(\frac{R}{\varepsilon}\right)',
+            r'\mathrm{PWM}_L=\mathrm{sat}_{[1100,\,1900]}\left(1500+L^{\prime}\right),\qquad \mathrm{PWM}_R=\mathrm{sat}_{[1100,\,1900]}\left(1500-R^{\prime}\right)'],
+        0.45, 1.35, 7.4, 0.15, 1.35)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$P$', '중립 주변 PWM 진폭', '400 µs'],
+               [r'$DB$', '불감대 [좌 전진, 좌 후진, 우 전진, 우 후진]', '[60, 45, 60, 55] µs'],
+               [r'$P_e$', '불감대 보상 뒤 유효 진폭', '340 µs'],
+               [r'$\varepsilon$', '보상 부호 전환 구간', '20 µs']],
+            0.45, y + 0.1, 7.4, [1.2, 4.2, 2.0], 10.5, 0.4)
+D.alg(s, 'alg9', 9, 'Track allocation with dead-band compensation',
+      [r'\Require throttle $V$, steering $W$, hold flag $h$',
+       r'\State $\bar v\gets\mathrm{sat}_1(V/0.5)$, $\bar w\gets\mathrm{sat}_1(W/0.5)$',
+       r'\State $S\gets\mathrm{sat}_{P_e}(\bar wP_e)$ \Comment{steering first}',
+       r'\State $T\gets\mathrm{sat}_{P_e-|S|}(\bar vP_e)$ \Comment{throttle takes the rest}',
+       r'\State $L\gets T-S$, $R\gets T+S$; add the direction-dependent dead band',
+       r'\State $\mathrm{PWM}_L\gets1500+L^{\prime}$, $\mathrm{PWM}_R\gets1500-R^{\prime}$, clip to $[1100,1900]$',
+       r'\If{$h$} $\mathrm{PWM}_L,\mathrm{PWM}_R\gets1500$ \EndIf',
+       r'\Ensure motor commands, published at 20 Hz'],
+      8.05, 1.35, 4.83, 3.4)
+bullets(s, ['조향 구동량 양수 → 오른쪽 궤도가 빠름 → 반시계 방향 선회 (heading 증가)',
+            '오른쪽 모터는 장착 방향이 반대이므로 중립값에서 뺌'], 8.05, 3.45, 4.83, 11)
 
-# =============================================================== D3 open issues
-s = D.slide('미확인 사항', '코드 대조에서 남은 모호점 (제어 동작에 관련된 것만)', ['Open issues'],
-            note='ALGORITHMS_draft.md 12 절의 15 항목 중 제어 동작에 관련된 것만 추림. 실험 전에 확인할 항목은 PID3 리셋 설계, Goto 목표, crab FF 의 근거, r_pen0 실측임.')
-D.table(s, [['#', '항목', '내용', '영향'],
-            ['1', 'K_θ 값', '실제 3.0 (K_ptheta), 파라미터 주석·Line 코드 주석은 2.5', '문서 정합'],
-            ['2', 'PID3 샘플 시간', 'SampleTime = −1 (상속), 0.01 s 로 가정', '이산 적분 해석'],
-            ['3', 'PID3 리셋', 'Line 진입·이탈 에지에서만 x_I = 0. Goto 진입 리셋 없음, Turning 중 적분 계속', '의도 확인 필요'],
-            ['4', 'Turning ω 법칙', 'K_ψ, W_MIN, W_MAX 와 turn_w_guard 는 turn_ctrl 이 W 를 대체하므로 구동 미사용', '로그·PID3 상태만'],
-            ['5', 'Goto 목표', 'WP_prev = p_start (ARM 이전 고정). 대기 중 ZK 표류 > 0.015 m 이면 Goto 가 짧게 움직임', '이름과 동작 불일치'],
-            ['6', 'wp_idx 지연', 'waypoint_manager 는 1 스텝 지연 wp_idx 사용, turn_ctrl ENTRY 1 스텝이 흡수', '정량 미확인'],
-            ['7', 'crab FF 근거', '중력 크리프 보상 방향과 2.5° 의 출처가 코드에 없음', 'I2 의 물리적 근거'],
-            ['8', 'r_pen0', 'setup_run 주석에 "not verified"', '펜 보정 정확도'],
-            ['9', '안전 프리셋', 'test: 스텝 게이트 로그 전용, stale_T 3.0 s, 띠 고장 비활성. full 프리셋은 수치가 다름', '실험 설정']],
-        0.45, 1.35, 12.43, [0.45, 1.9, 7.6, 2.5], 11, 0.5)
+# ---------------------------------------------------------------- IV-2 pen stage
+s = D.slide('XY 스테이지 펜 보정', '펜 명목점의 경로 위 수선의 발을 차체 좌표 스테이지 변위로 지령함', ['Pen stage'],
+            note='로봇 제어와 독립임. 두 번째 구간 이후 직선 추종 중에만 보정하고 그 외에는 스테이지 중앙을 유지함. 펜 장착 위치는 실측 검증이 남아 있음.')
+y = eqs(s, [r'\boldsymbol{\delta}=\mathbf{r}_s-\mathbf{r}_t,\qquad \mathbf{c}_0=\hat{\mathbf{p}}_t+R(\psi)\,\boldsymbol{\delta},\qquad \mathbf{p}^{*}=\mathbf{w}_1+\left(\mathbf{t}^{\top}(\mathbf{c}_0-\mathbf{w}_1)\right)\mathbf{t}',
+            r'\mathbf{s}^{*}=\begin{cases}\mathbf{s}_0+10^{3}\left(R(\psi)^{\top}(\mathbf{p}^{*}-\hat{\mathbf{p}}_t)-\boldsymbol{\delta}\right) & \mathrm{line\ tracking},\ i\ge2\\ \mathbf{s}_0 & \mathrm{otherwise}\end{cases}',
+            r'\mathbf{s}_{cmd}[k]=\mathbf{s}_{cmd}[k-1]+\mathrm{sat}_{\rho T_s}\left(\mathrm{sat}_{[0,\,50]}(\mathbf{s}^{*})-\mathbf{s}_{cmd}[k-1]\right)'],
+        0.45, 1.35, 7.6, 0.15, 1.35)
+D.symtable(s, [['기호', '의미', '값'],
+               [r'$\mathbf{r}_s$', '스테이지 중앙일 때 펜 끝 (차체 좌표)', '[24.67, 2.04] mm'],
+               [r'$\mathbf{s}_0$', '스테이지 중앙', '[25.4, 25.4] mm'],
+               [r'$\rho$', '스테이지 명령 속도 제한', '30 mm/s'],
+               [r'$\mathbf{s}^{*},\ \mathbf{s}_{cmd}$', '스테이지 목표·명령 [전진, 왼쪽]', 'mm, 20 Hz 발행']],
+            0.45, y + 0.1, 7.6, [1.6, 4.0, 2.0], 10.5, 0.4)
+D.alg(s, 'alg10', 10, 'Pen-stage compensation',
+      [r'\Require tag estimate $\hat{\mathbf{p}}_t$, heading $\psi$, segment $(\mathbf{w}_1,\mathbf{w}_2)$, mode, index $i$',
+       r'\If{line tracking and $i\ge2$}',
+       r'  \State $\mathbf{c}_0\gets\hat{\mathbf{p}}_t+R(\psi)\boldsymbol{\delta}$ \Comment{nominal pen point}',
+       r'  \State $\mathbf{p}^{*}\gets$ foot of $\mathbf{c}_0$ on the segment',
+       r'  \State $\mathbf{s}^{*}\gets\mathbf{s}_0+10^3(R(\psi)^{\top}(\mathbf{p}^{*}-\hat{\mathbf{p}}_t)-\boldsymbol{\delta})$',
+       r'\Else\ $\mathbf{s}^{*}\gets\mathbf{s}_0$',
+       r'\EndIf',
+       r'\State clip to $[0,50]$ mm and rate-limit to $\rho$',
+       r'\Ensure stage command $\mathbf{s}_{cmd}$'],
+      8.25, 1.35, 4.63, 3.4)
+bullets(s, ['입력 위치는 회전중심이 아닌 태그 위치 추정값', '시작점에서 첫 웨이포인트까지는 펜을 쓰지 않으므로 보정하지 않음'], 8.25, 3.45, 4.63, 11)
 
-# =============================================================== D4 references
-s = D.slide('참고문헌', '궤도차량 모델(강의 기준 문헌)과 제어기 원본', note='Zou 2018 과 Sabiha 2022 는 운동모델의 기준 문헌임. 제어기 원본 저장소는 URL 만 표기함.')
-refs = ['W. Zou, J. Angeles, K. Hassani, "Dynamic modeling and trajectory tracking control of unmanned tracked vehicles," Robotics and Autonomous Systems 110, 2018, pp. 102-111. doi:10.1016/j.robot.2018.09.008',
-        'M. Sabiha, M. A. Kamel, E. Said, W. M. Hussein, "ROS-based trajectory tracking control for autonomous tracked vehicle using optimized backstepping and sliding mode control," Robotics and Autonomous Systems 152, 2022, 104058. doi:10.1016/j.robot.2022.104058',
-        '제어기 원본 (v9 Simulink): https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink',
-        '본 자료의 수식·수치: MC_Handover/7_simulation/4_algorithms/ALGORITHMS_draft.md (improved_sim.slx 의 코드·파라미터 대조), 결과 그림: 3_improved/1_img/v10_vs_v9.png']
-D.text(s, 0.45, 1.4, 12.43, 4.0, ['[%d] %s' % (i + 1, r) for i, r in enumerate(refs)], 13)
+# ---------------------------------------------------------------- IV-3 parameters
+s = D.slide('주요 파라미터', '최종 제어기의 기본값', ['Parameters'])
+D.symtable(s, [['블록', '기호', '값'],
+               ['측정 유효성 검사', r'$g_p,\ g_v,\ \Delta t_{min}$', '0.03 m, 0.5 m/s, 0.04 s'],
+               ['위치 추정기', r'$\tau,\ \alpha,\ g,\ d_r$', '4 s, 0.0125, 0.15 m, 0.5 m'],
+               ['위치 추정기', r'$T_v,\ T_{fb},\ k_r,\ v_h$', '0.3 s, 2.0 s, 8, 0.01 m/s'],
+               ['heading 추정', r'$N_a,\ \tau_r$', '1.0 s, 0.05 s'],
+               ['회전중심 변환', r'$\mathbf{r}_t$', '[164.25, −1.29] mm'],
+               ['안전 감시', r'$T_R,\ A_r,\ A_s$', '1.0 s, 0.5 s, 3.0 s'],
+               ['웨이포인트', r'$\epsilon_w,\ K_d,\ K_t$', '15 mm, 1.0 /s, 0.5 /s'],
+               ['직선 추종', r'$v_{ref},\ e_{max}$', '0.15 m/s, 0.05 m']],
+            0.45, 1.4, 6.1, [1.8, 2.4, 1.9], 10.5, 0.5)
+D.symtable(s, [['블록', '기호', '값'],
+               ['직선 추종', r'$K_x,\ K_y,\ K_\psi,\ \psi_{ff}$', '0.8, 2, 3.0, 2.5°'],
+               ['요 각속도 PI', r'$K_P,\ K_I,\ f_c,\ k_w$', '6, 3 /s, 3 Hz, 0.1443 m'],
+               ['제자리 선회', r'$u_{K,0},\ u_{run},\ u_{P,0}$', '175, 140, 205 µs'],
+               ['제자리 선회', r'$e_l,\ t_l$', '0.5°, 0.20 s'],
+               ['속도 제어', r'$K_{FF},\ K_{P,v},\ K_{I,v}$', '1.0, 0.3, 0.5 /s'],
+               ['속도 제어', r'$a_{up},\ a_{dn},\ f_v$', '0.15, 0.30 m/s², 1.5 Hz'],
+               ['PWM 배분', r'$P,\ P_e,\ \varepsilon$', '400, 340, 20 µs'],
+               ['펜 스테이지', r'$\mathbf{s}_0,\ \rho$', '25.4 mm, 30 mm/s']],
+            6.78, 1.4, 6.1, [1.8, 2.4, 1.9], 10.5, 0.5)
+bullets(s, ['제어 주기 0.01 s, 측정 주기 0.05 s, 명령 발행 0.05 s'], 0.45, 6.15, 12.43, 11.5)
+
+# ---------------------------------------------------------------- IV-4 references
+s = D.slide('참고문헌', '궤도차량 동역학·추종 제어와 측위 관련 문헌')
+refs = ['W. Zou, J. Angeles, K. Hassani, "Dynamic modeling and trajectory tracking control of unmanned tracked vehicles," Robotics and Autonomous Systems, vol. 110, pp. 102–111, 2018. doi:10.1016/j.robot.2018.09.008',
+        'M. Sabiha, M. A. Kamel, E. Said, W. M. Hussein, "ROS-based trajectory tracking control for autonomous tracked vehicle using optimized backstepping and sliding mode control," Robotics and Autonomous Systems, vol. 152, 104058, 2022. doi:10.1016/j.robot.2022.104058',
+        'Y. Kanayama, Y. Kimura, F. Miyazaki, T. Noguchi, "A stable tracking control method for an autonomous mobile robot," Proc. IEEE ICRA, pp. 384–389, 1990. doi:10.1109/ROBOT.1990.126006',
+        'R. Mahony, T. Hamel, J.-M. Pflimlin, "Nonlinear complementary filters on the special orthogonal group," IEEE Trans. Automatic Control, vol. 53, no. 5, pp. 1203–1218, 2008. doi:10.1109/TAC.2008.923738',
+        '제어기 원본 Simulink 모델: https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink']
+D.text(s, 0.45, 1.4, 12.43, 4.8, ['[%d] %s' % (i + 1, r) for i, r in enumerate(refs)], 13, font=TNR)
+bullets(s, ['[3] 의 차체 좌표 오차 기반 추종 법칙이 가상 기준점 추종의 기본형이며, 본 제어기는 전진 오차 포화와 crab 각 피드포워드를 더한 형태',
+            '[4] 의 상보 필터 구조(고역 경로 적분 + 저역 경로 보정)를 위치 추정에 적용'], 0.45, 5.4, 12.43, 12)
 
 # ------------------------------------------------------------------ finish
 out = os.path.join(HERE, sys.argv[1] if len(sys.argv) > 1 else 'v10_Algorithm_latex.pptx')
@@ -809,7 +770,7 @@ n = D.finish(out)
 print('slides', n)
 print('issues', D.issues)
 with open(os.path.join(HERE, 'all_equations.tex'), 'w', encoding='utf-8') as f:
-    f.write('% All equations of the v10 deck, in slide order.\n')
+    f.write('% All equations of the algorithm deck, in slide order.\n')
     for e in ALL_EQ:
         f.write('\\[ ' + e + ' \\]\n\n')
 print('equations', len(ALL_EQ))

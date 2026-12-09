@@ -1,0 +1,22 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.83in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 5}\ \ Virtual reference point tracking (every $T_s$)\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require $\mathbf{w}_1,\mathbf{w}_2$, pose $(\mathbf{p},\psi)$, time $t$, segment start $t_0$
+\State $\mathbf{d}\gets\mathbf{w}_2-\mathbf{w}_1$; $L\gets\|\mathbf{d}\|$; $\psi_P\gets\mathrm{atan2}(d_2,d_1)$
+\State $s_r\gets\min(v_{ref}\max(0,t-t_0),L)$; $\mathbf{p}_r\gets\mathbf{w}_1+s_r\mathbf{t}$
+\State $v_r\gets v_{ref}$ \textbf{if} $s_r<L$ \textbf{else} $0$
+\State $[e_x,e_y]^{\top}\gets R(\psi)^{\top}(\mathbf{p}_r-\mathbf{p})$; $e_\psi\gets\mathrm{wrap}(\psi_P+\psi_{ff}-\psi)$
+\State $v_c\gets v_r\cos e_\psi+K_x\,\mathrm{sat}_{e_{max}}(e_x)$
+\State $\omega_c\gets K_ye_y+K_\psi\sin e_\psi$
+\State saturate $v_c,\omega_c$; $s_{rem}\gets(\mathbf{w}_2-\mathbf{p})^{\top}\mathbf{t}$
+\Ensure $(v_c,\omega_c)$; the segment ends when $s_{rem}<\epsilon_w$
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

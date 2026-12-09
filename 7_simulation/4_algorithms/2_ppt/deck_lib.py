@@ -311,3 +311,144 @@ class Deck:
                         add_rich(pp, '%d / %d' % (i, n), 9, False, False, GREY, FONT)
         self.p.save(path)
         return n
+
+
+# ---- academic additions: IEEE algorithm boxes, code listings, symbol tables, figure overlays ----
+ALG = os.path.join(HERE, 'alg')
+os.makedirs(ALG, exist_ok=True)
+ALG_PRE = r'''\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+'''
+
+
+def _latex_png(name, body, zoom=6):
+    """Compile a standalone LaTeX body (name.tex kept in alg/) to alg/name.png; returns (png, w_pt, h_pt)."""
+    texf = os.path.join(ALG, name + '.tex')
+    src = ALG_PRE + body + '\n\end{document}\n'
+    png = os.path.join(ALG, name + '.png'); szf = os.path.join(ALG, name + '.txt')
+    old = open(texf, encoding='utf-8').read() if os.path.exists(texf) else None
+    if old != src or not os.path.exists(png):
+        with open(texf, 'w', encoding='utf-8') as f:
+            f.write(src)
+        r = subprocess.run([PDFLATEX, '-interaction=nonstopmode', '-halt-on-error', name + '.tex'], cwd=ALG,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=120)
+        pdf = os.path.join(ALG, name + '.pdf')
+        if r.returncode != 0 or not os.path.exists(pdf):
+            log = r.stdout.decode('utf-8', 'ignore'); i = log.find('\n!')
+            raise RuntimeError('LaTeX failed: %s\n%s' % (name, log[i:i + 600]))
+        doc = fitz.open(pdf); p = doc[0]
+        p.get_pixmap(matrix=fitz.Matrix(zoom, zoom), alpha=False).save(png)
+        with open(szf, 'w') as f:
+            f.write('%f %f' % (p.rect.width, p.rect.height))
+        doc.close()
+        for ext in ('.aux', '.log'):
+            try: os.remove(os.path.join(ALG, name + ext))
+            except OSError: pass
+    w, h = [float(v) for v in open(szf).read().split()]
+    return png, w, h
+
+
+def alg_body(num, title, lines, width_in=5.6):
+    """IEEE-style algorithm box: top rule, 'Algorithm N  title', thin rule, numbered algorithmic lines, bottom rule."""
+    return (r'\begin{minipage}{%.2fin}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm %d}\ \ %s\par'
+            r'\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}' % (width_in, num, title) +
+            r'\begin{algorithmic}[1]' + '\n' + '\n'.join(lines) + '\n' +
+            r'\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}')
+
+
+def code_body(code, width_in=5.6, title=None):
+    t = (r'\noindent{\footnotesize\textbf{%s}}\par\vspace{1pt}' % title) if title else ''
+    return r'\begin{minipage}{%.2fin}%s\begin{lstlisting}' % (width_in, t) + '\n' + code.strip('\n') + '\n\end{lstlisting}\end{minipage}'
+
+
+def _place_box(self, s, png, w, h, x, y, maxw, maxh, alt):
+    k = min(maxw / (w / 72), maxh / (h / 72))
+    W, H = w / 72 * k, h / 72 * k
+    pic = s.shapes.add_picture(png, Inches(x), Inches(y), Inches(W), Inches(H))
+    pic._element.nvPicPr.cNvPr.set('descr', alt)
+    return W, H, k
+
+
+def _alg(self, s, name, num, title, lines, x, y, maxw, maxh, width_in=None):
+    width_in = width_in or maxw
+    png, w, h = _latex_png(name, alg_body(num, title, lines, width_in))
+    W, H, k = _place_box(self, s, png, w, h, x, y, maxw, maxh, 'Algorithm %d: %s' % (num, title))
+    if k * 10 < 9.0:
+        self.issues.append('algorithm %s printed at %.1f pt (< 9 pt)' % (name, k * 10))
+    return W, H
+
+
+def _code(self, s, name, code, x, y, maxw, maxh, title=None, width_in=None):
+    width_in = width_in or maxw
+    png, w, h = _latex_png(name, code_body(code, width_in, title))
+    return _place_box(self, s, png, w, h, x, y, maxw, maxh, 'Code excerpt: ' + (title or name))[:2]
+
+
+def _lbl(self, s, src, X, Y, sc=1.0, ha='c', va='c'):
+    """LaTeX label (MathType after mt_replace) anchored at slide point (X, Y) inches. A label that is only a word
+    in \mathrm{...} is not mathematics and becomes a plain Times New Roman text box."""
+    m = re.fullmatch(r'\\mathrm\{((?:[A-Za-z]|\\ )+)\}', src)
+    if m:
+        t = m.group(1).replace('\\ ', ' ')
+        W, H = 0.075 * len(t) * sc + 0.1, 0.24 * sc
+        x = X - (W / 2 if ha == 'c' else (W if ha == 'r' else 0))
+        y = Y - (H / 2 if va == 'c' else (H if va == 'b' else 0))
+        self.text(s, x, y, W, H, t, 10.5 * sc, color=INK, font='Times New Roman',
+                  align={'c': PP_ALIGN.CENTER, 'r': PP_ALIGN.RIGHT}.get(ha, PP_ALIGN.LEFT), anchor=MSO_ANCHOR.MIDDLE)
+        return W, H
+    png, ww, hh = tex(src)
+    W, H = ww / 72 * sc, hh / 72 * sc
+    x = X - (W / 2 if ha == 'c' else (W if ha == 'r' else 0))
+    y = Y - (H / 2 if va == 'c' else (H if va == 'b' else 0))
+    pic = s.shapes.add_picture(png, Inches(x), Inches(y), Inches(W), Inches(H))
+    pic._element.nvPicPr.cNvPr.set('descr', 'LaTeX: ' + src)
+    return W, H
+
+
+def _symtable(self, s, rows, x, y, w, colw=None, size=11, rowh=0.3, sc=1.15, hl=None):
+    """Table whose cells written as $...$ are rendered as LaTeX pictures (MathType later) centred in the cell."""
+    plain = [[('' if (isinstance(c, str) and len(c) > 1 and c[0] == '$' and c[-1] == '$') else c) for c in r] for r in rows]
+    t = self.table(s, plain, x, y, w, colw, size, rowh, hl=hl)
+    xs = [x]
+    for j in range(len(rows[0])):
+        xs.append(xs[-1] + t.columns[j].width / 914400)
+    for i, r in enumerate(rows):
+        yc = y + rowh * i + rowh / 2
+        for j, c in enumerate(r):
+            if isinstance(c, str) and len(c) > 1 and c[0] == '$' and c[-1] == '$':
+                src = c[1:-1]
+                png, ww, hh = tex(src)
+                k = min(sc, (rowh * 0.78) / (hh / 72), (xs[j + 1] - xs[j] - 0.1) / (ww / 72))
+                _lbl(self, s, src, xs[j] + 0.08, yc, k, ha='l', va='c')
+    return t
+
+
+def _eqn(self, s, src, x, y, w, num=None, scale=1.4, maxh=None):
+    """Displayed equation with an IEEE-style number (n) at the right margin. Returns the height used."""
+    png, ww, hh = tex(src)
+    W, H = ww / 72 * scale, hh / 72 * scale
+    lim = w - (0.55 if num else 0)
+    if W > lim:
+        k = lim / W; W *= k; H *= k
+    if maxh and H > maxh:
+        k = maxh / H; W *= k; H *= k
+    pic = s.shapes.add_picture(png, Inches(x), Inches(y), Inches(W), Inches(H))
+    pic._element.nvPicPr.cNvPr.set('descr', 'LaTeX: ' + src)
+    if num:
+        self.text(s, x + w - 0.5, y + H / 2 - 0.13, 0.5, 0.26, '(%d)' % num, 12, color=INK, font='Times New Roman', align=PP_ALIGN.RIGHT)
+    return H
+
+
+Deck.alg = _alg
+Deck.code = _code
+Deck.lbl = _lbl
+Deck.symtable = _symtable
+Deck.eqn = _eqn

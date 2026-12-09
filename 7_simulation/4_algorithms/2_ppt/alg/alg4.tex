@@ -1,0 +1,22 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.23in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 4}\ \ Safety supervisor (every $T_s$)\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require gate state $g$, message age $a_o$, flags $b_{abs}, b_{wp}$, armed, mission done
+\If{$g=$ Track $\wedge\ a_o\le A_r\wedge b_{abs}\wedge b_{wp}$} $t_{ok}\gets t_{ok}+T_s$
+\Else\ $t_{ok}\gets0$ \EndIf
+\If{$t_{ok}\ge T_R$} ready $\gets1$ \Comment{latched}\EndIf
+\State $h\gets$ OR of the hold conditions in (20)
+\If{$h$} $\mathrm{PWM}_L,\mathrm{PWM}_R\gets1500\ \mu\mathrm{s}$ \EndIf
+\State $b_{vel}\gets$ velocity-measurement check
+\If{$\neg b_{vel}$} speed loop uses the feedforward term only \EndIf
+\Ensure ready, hold flag $h$, velocity flag $b_{vel}$
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

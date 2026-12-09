@@ -1,171 +1,441 @@
-% All equations of the v10 deck, in slide order.
-\[ \text{I2:}\quad \psi_{line}=\mathrm{atan2}(d_2,\,d_1)+\psi_{ff},\qquad \psi_{ff}=2.5^\circ \]
+% All equations of the algorithm deck, in slide order.
+\[ x_I \]
 
-\[ p_1 \]
+\[ y_I \]
 
-\[ p_2 \]
+\[ z_I \]
 
-\[ \mathbf{f} \]
+\[ x_B \]
 
-\[ \mathbf{l} \]
+\[ y_B \]
 
 \[ \psi \]
 
-\[ \mathbf{p}_c \]
+\[ O_B \]
 
-\[ \mathbf{r}_{tag} \]
+\[ v_L \]
 
-\[ \mathbf{p}_{raw}=\begin{bmatrix}z_{zk}\\ x_{zk}\end{bmatrix},\qquad \dot{\mathbf{p}}=\begin{bmatrix}\dot z_{zk}\\ \dot x_{zk}\end{bmatrix} \]
+\[ v_R \]
 
-\[ \hat{\mathbf{p}}_{k+1}=\hat{\mathbf{p}}_k+T_s\,\dot{\mathbf{p}}\,[\,|v_{s,k-1}|\ge v_h\,],\qquad \hat{\mathbf{p}}\leftarrow\hat{\mathbf{p}}+\frac{T_{zk}}{\tau}\left(\mathbf{p}_{raw}-\hat{\mathbf{p}}\right) \]
+\[ \mathbf{r}_t \]
 
-\[ \psi=\mathrm{wrap}(\theta_0+\Delta\psi_{bz}),\quad \Delta\psi_{bz}=2\ \mathrm{atan2}(q_{r,z},q_{r,w}),\quad \mathbf{q}_r=\mathbf{q}_0^{*}\otimes\mathbf{q},\quad \omega_m=\mathrm{LPF}_{\tau_r}\left(\frac{\Delta\psi}{\Delta t}\right) \]
+\[ \mathbf{r}_s \]
 
-\[ \mathbf{p}_c=\hat{\mathbf{p}}-R(\psi)\,\mathbf{r}_{tag} \]
+\[ 2k_w=288.6\ \mathrm{mm} \]
 
-\[ \mathbf{p}_r=\mathbf{w}_1+\min(V_rt_L,\,L)\,\mathbf{t},\quad \begin{bmatrix}e_x\\ e_y\end{bmatrix}=R(\psi)^{\top}(\mathbf{p}_r-\mathbf{p}_c),\quad e_\theta=\mathrm{wrap}(\psi_{line}+\psi_{ff}-\psi) \]
+\[ 342\ \mathrm{mm} \]
 
-\[ v_{cmd}=v_r\cos e_\theta+K_x\,\mathrm{sat}_{e_{max}}(e_x),\qquad \omega_{cmd}=K_ye_y+K_\theta\sin e_\theta \]
+\[ 420\ \mathrm{mm} \]
 
-\[ W=\mathrm{sat}_{0.5}\left(K_Pe_\omega+K_IT_s\sum e_\omega\right),\quad e_\omega=k_w\left(\mathrm{sat}(\omega_{cmd})-\mathrm{LPF}_{f_c}(\omega_m)\right),\quad V=\mathrm{sat}\left(K_{FF}v_s+K_p(v_s-u)+x_i\right) \]
+\[ 50.8\times50.8\ \mathrm{mm} \]
 
-\[ L=T-S,\ \ R=T+S,\ \ T=\frac{V}{0.5}P_e,\ \ S=\frac{W}{0.5}P_e,\qquad \mathrm{PWM}_L=1500+L+d_L,\ \ \mathrm{PWM}_R=1500-(R+d_R) \]
+\[ 2k_w \]
 
-\[ \mathbf{p}_{pred}=\mathbf{p}_{lv}+\mathbf{v}_{lv}\,\Delta t,\qquad \Delta t=\max(\Delta t_{min},\ s-s_{lv}) \]
+\[ O_I \]
 
-\[ r_1:\ \|\mathbf{p}-\mathbf{p}_{pred}\|>g_p,\qquad r_2:\ \frac{\|\mathbf{p}-\mathbf{p}_{lv}\|}{\Delta t}>g_v,\qquad r_4:\ y_{zk}\notin[y_{min},\,y_{max}] \]
+\[ \mathbf{p} \]
 
-\[ \mathbf{v}_w=\begin{cases}\dot{\mathbf{p}} & t_{st}\le t_{vs}\\ s_u\,\mathbf{f}(\psi) & t_{vs}<t_{st}\le t_{vs}+t_{fb}\\ \mathbf{0} & h_{pf}=1\ \text{or otherwise}\end{cases},\qquad \hat{\mathbf{p}}\leftarrow\hat{\mathbf{p}}+T_s\,\mathbf{v}_w,\qquad h_{pf}=\left[\,|v_s(k-1)|<v_h\,\right] \]
+\[ \mathbf{p}=\begin{bmatrix}p_1\\ p_2\end{bmatrix},\qquad \mathbf{f}(\psi)=\begin{bmatrix}\cos\psi\\ \sin\psi\end{bmatrix},\qquad \mathbf{l}(\psi)=\begin{bmatrix}-\sin\psi\\ \cos\psi\end{bmatrix} \]
 
-\[ \boldsymbol{\nu}=\mathbf{p}_{raw}-\hat{\mathbf{p}},\quad \alpha=\frac{T_{zk}}{\tau},\qquad \hat{\mathbf{p}}\leftarrow\begin{cases}\mathbf{p}_{raw} & \|\boldsymbol{\nu}\|>d_{reset}\\ \hat{\mathbf{p}}+\min(1,\,k_{rc}\alpha)\,\boldsymbol{\nu} & \text{reconverging}\\ \hat{\mathbf{p}}+\alpha\,\boldsymbol{\nu} & \|\boldsymbol{\nu}\|<g\\ \hat{\mathbf{p}} & \text{rejected}\end{cases} \]
+\[ R(\psi)=\begin{bmatrix}\cos\psi & -\sin\psi\\ \sin\psi & \cos\psi\end{bmatrix},\qquad \dot{\mathbf{p}}=u\,\mathbf{f}(\psi)+v_y\,\mathbf{l}(\psi),\qquad \dot\psi=\omega \]
 
-\[ \theta_{abs}=\mathrm{wrap}\left(s_a\,\mathrm{atan2}(R_{32},R_{31})+c_a\right),\quad R_{31}=2(q_xq_z-q_wq_y),\quad R_{32}=2(q_yq_z+q_wq_x) \]
+\[ (x_I,\,y_I,\,z_I) \]
+
+\[ (x_B,\,y_B,\,z_B) \]
+
+\[ (p_1,p_2)=(z_{zk},\,x_{zk}) \]
+
+\[ (x_w,y_w)=(-p_2,\,p_1) \]
+
+\[ \mathbf{p}=[p_1,\,p_2]^{\top} \]
+
+\[ \mathbf{z},\ \mathbf{v}_{z} \]
+
+\[ \hat{\mathbf{p}}_t \]
+
+\[ \psi,\ \omega \]
+
+\[ \omega_m,\ \omega_f,\ \omega_c \]
+
+\[ u,\ v_c,\ v_s \]
+
+\[ V,\ W \]
+
+\[ T_s,\ T_z \]
+
+\[ \mathbf{w}_1,\ \mathbf{w}_2 \]
+
+\[ \mathbf{d}=[d_1,\,d_2]^{\top} \]
+
+\[ \psi_P,\ \psi_{ff} \]
+
+\[ \mathbf{t},\ \mathbf{n} \]
+
+\[ \mathbf{p}_r,\ v_{ref} \]
+
+\[ e_x,\ e_y,\ e_\psi \]
+
+\[ \mathbf{r}_t,\ \mathbf{r}_s \]
+
+\[ k_w \]
+
+\[ \mathrm{wrap}(a)=\mathrm{atan2}(\sin a,\,\cos a),\qquad \mathrm{sat}_{[a,\,b]}(x)=\min\left(b,\,\max(a,\,x)\right),\qquad \mathrm{sat}_c(x)=\mathrm{sat}_{[-c,\,c]}(x) \]
+
+\[ \mathbf{z},\ \mathbf{v}_z,\ \mathbf{q} \]
+
+\[ \mathrm{Alg.\ 1} \]
+
+\[ \mathrm{Alg.\ 2} \]
+
+\[ \mathbf{p}=\hat{\mathbf{p}}_t-R(\psi)\mathbf{r}_t \]
+
+\[ \mathrm{Alg.\ 10} \]
+
+\[ \mathrm{Alg.\ 3} \]
+
+\[ \psi,\ \omega_m \]
+
+\[ \mathbf{s}_{cmd} \]
+
+\[ \mathrm{Alg.\ 4} \]
+
+\[ \mathrm{Alg.\ 5,\ 6} \]
+
+\[ \mathrm{Alg.\ 7,\ 8} \]
+
+\[ \mathrm{Alg.\ 9} \]
+
+\[ \mathbf{p},\ \psi \]
+
+\[ (v_c,\,\omega_c) \]
+
+\[ (V,\,W) \]
+
+\[ \mathrm{PWM}_L,\ \mathrm{PWM}_R \]
+
+\[ \mathrm{ready}\wedge\mathrm{armed} \]
+
+\[ \|\mathbf{w}_1-\mathbf{p}\|<\epsilon_w \]
+
+\[ t_{st}\ge1\,\mathrm{s}\ \wedge\ |e_\psi|<2^\circ\,\mathrm{for}\ 0.3\,\mathrm{s} \]
+
+\[ s_{rem}<\epsilon_w \]
+
+\[ i\le n \]
+
+\[ i>n \]
+
+\[ \mathbf{p}_{pred}=\mathbf{z}_{a}+\mathbf{v}_{a}\,\Delta t,\qquad \Delta t=\max\left(\Delta t_{min},\ t_k-t_a\right) \]
+
+\[ r_1:\ \|\mathbf{z}_k-\mathbf{p}_{pred}\|>g_p,\qquad r_2:\ \frac{\|\mathbf{z}_k-\mathbf{z}_a\|}{\Delta t}>g_v,\qquad r_3:\ n_{zk}\notin[n_{min},\,n_{max}] \]
+
+\[ \mathbf{z}_a,\ \mathbf{v}_a,\ t_a \]
+
+\[ g_p,\ g_v \]
+
+\[ \Delta t_{min} \]
+
+\[ n_{zk} \]
+
+\[ T_{acq},\ T_{stale} \]
+
+\[ \dot{\hat{\mathbf{p}}}_t=\mathbf{v}_z+\frac{1}{\tau}\left(\mathbf{z}-\hat{\mathbf{p}}_t\right) \]
+
+\[ \hat{P}_t(s)=\underbrace{\frac{1}{\tau s+1}}_{\mathrm{low\ pass}}Z(s)+\underbrace{\frac{\tau s}{\tau s+1}}_{\mathrm{high\ pass}}\frac{V_z(s)}{s} \]
+
+\[ f_c=\frac{1}{2\pi\tau}=0.04\ \mathrm{Hz}\quad(\tau=4\ \mathrm{s}) \]
+
+\[ \mathbf{v}_z \]
+
+\[ \frac{1}{s} \]
+
+\[ \mathbf{z} \]
+
+\[ \frac{1}{\tau} \]
+
+\[ \boldsymbol{\nu}=\mathbf{z}-\hat{\mathbf{p}}_t \]
+
+\[ \hat{\mathbf{p}}_t[k+1]=\hat{\mathbf{p}}_t[k]+T_s\,\mathbf{v}_w[k],\qquad \mathbf{v}_w=\begin{cases}\mathbf{v}_z & t_{z}\le T_{v}\\ \bar{u}\,\mathbf{f}(\psi) & T_{v}<t_{z}\le T_{v}+T_{fb}\\ \mathbf{0} & \mathrm{otherwise\ or\ }|v_s[k-1]|<v_h\end{cases} \]
+
+\[ \boldsymbol{\nu}=\mathbf{z}-\hat{\mathbf{p}}_t,\qquad \hat{\mathbf{p}}_t\leftarrow\begin{cases}\mathbf{z} & \|\boldsymbol{\nu}\|>d_{r}\\ \hat{\mathbf{p}}_t+\min(1,\,k_{r}\alpha)\,\boldsymbol{\nu} & \mathrm{reconverging}\\ \hat{\mathbf{p}}_t+\alpha\,\boldsymbol{\nu} & \|\boldsymbol{\nu}\|<g\\ \hat{\mathbf{p}}_t & \mathrm{rejected}\end{cases},\qquad \alpha=\frac{T_z}{\tau} \]
+
+\[ t_z \]
+
+\[ T_v,\ T_{fb} \]
+
+\[ \bar{u} \]
+
+\[ T_z,\ \tau,\ \alpha \]
+
+\[ g,\ d_r \]
+
+\[ k_r \]
+
+\[ v_h \]
+
+\[ \theta_{abs}=\mathrm{wrap}\left(s_a\,\mathrm{atan2}(R_{32},\,R_{31})+c_a\right),\qquad R_{31}=2(q_xq_z-q_wq_y),\quad R_{32}=2(q_yq_z+q_wq_x) \]
 
 \[ \theta_0=\mathrm{atan2}\left(\sum_{j=1}^{N_a}\sin\theta_{abs,j},\ \sum_{j=1}^{N_a}\cos\theta_{abs,j}\right) \]
 
-\[ \mathbf{q}_r=\mathbf{q}_0^{*}\otimes\mathbf{q},\qquad \delta=\mathrm{wrap}_{180}\left(s_{bz}\cdot2\ \mathrm{atan2}(q_{r,z},q_{r,w})\cdot\frac{180}{\pi}\right) \]
+\[ \mathbf{q}_r=\mathbf{q}_0^{*}\otimes\mathbf{q},\qquad \delta=\mathrm{wrap}\left(2\ \mathrm{atan2}(q_{r,z},\,q_{r,w})\right) \]
 
-\[ \psi=\mathrm{wrap}\left(\theta_0+a\,\frac{\pi}{180}\right),\qquad r\leftarrow r+\frac{\Delta t}{\tau_r+\Delta t}\left(\frac{\mathrm{wrap}(a-a_{old})\,\pi/180}{\Delta t}-r\right),\quad \omega_m=r \]
+\[ \psi=\mathrm{wrap}(\theta_0+\delta),\qquad \omega_m\leftarrow\omega_m+\frac{\Delta t}{\tau_r+\Delta t}\left(\frac{\mathrm{wrap}(\delta-\delta_{prev})}{\Delta t}-\omega_m\right) \]
 
-\[ u=\dot p_1\cos\psi+\dot p_2\sin\psi,\qquad v=-\dot p_1\sin\psi+\dot p_2\cos\psi \]
+\[ u=\mathbf{f}(\psi)^{\top}\mathbf{v}_z,\qquad v_y=\mathbf{l}(\psi)^{\top}\mathbf{v}_z \]
 
-\[ p_1=z_{zk},\quad p_2=x_{zk},\quad \dot p_1=\dot z_{zk},\quad \dot p_2=\dot x_{zk},\quad n_{off}=y_{zk} \]
+\[ s_a,\ c_a \]
 
-\[ \mathbf{p}_c=\mathbf{p}_{tag}-R(\psi)\,\mathbf{r}_{tag},\qquad R(\psi)=\begin{bmatrix}\cos\psi & -\sin\psi\\ \sin\psi & \cos\psi\end{bmatrix} \]
+\[ N_a \]
 
-\[ p_{1c}=p_{1t}-(r_f\cos\psi-r_l\sin\psi),\qquad p_{2c}=p_{2t}-(r_f\sin\psi+r_l\cos\psi) \]
+\[ \mathbf{q}_0 \]
 
-\[ \mathbf{p}_{tag} \]
+\[ \tau_r \]
 
-\[ \mathrm{ready}=\mathrm{latch}\left(\int\left[\,g_s=2\ \wedge\ a_o\le A_r\ \wedge\ o_{abs}\ \wedge\ w_t\,\right]\;dt\ \ge T_R\right) \]
+\[ \Delta t \]
 
-\[ h_{pwm}=\neg\,\mathrm{ready}\vee(f_c\ne0)\vee(g_s\ne2)\vee\neg\,\mathrm{armed}\vee\mathrm{done}\vee\neg\,w_t\vee o_{st}\vee p_{st}\vee t_{out} \]
+\[ p_{t,1}=z_{zk},\quad p_{t,2}=x_{zk},\qquad \dot p_{t,1}=\dot z_{zk},\quad \dot p_{t,2}=\dot x_{zk} \]
 
-\[ o_{st}=\mathrm{ready}\wedge(a_o>A_s) \]
+\[ \mathbf{p}=\hat{\mathbf{p}}_t-R(\psi)\,\mathbf{r}_t \]
 
-\[ k_{vel}=\neg\left(\|\mathbf{v}_{zk}\|>V_{max}\ \vee\ \left(t_{same}>T_{st}\wedge|v_s|>v_{min}\right)\right) \]
+\[ p_1=\hat p_{t,1}-(r_{t,1}\cos\psi-r_{t,2}\sin\psi),\qquad p_2=\hat p_{t,2}-(r_{t,1}\sin\psi+r_{t,2}\cos\psi) \]
 
-\[ (\mathbf{w}_1,\mathbf{w}_2)=\begin{cases}(\mathbf{p}_{start},\ \mathbf{W}_1) & i=1\\ (\mathbf{W}_{i-1},\ \mathbf{W}_i) & 2\le i\le n\end{cases},\qquad i=\min\left(n,\ \max(1,\ \mathrm{idx}_{k-1})\right) \]
+\[ \mathbf{r}_t=[r_{t,1},\,r_{t,2}]^{\top} \]
 
-\[ \mathbf{e}=\mathbf{w}_1-\mathbf{p}_c,\quad d=\|\mathbf{e}\|,\quad \alpha=\mathrm{wrap}\left(\mathrm{atan2}(e_2,e_1)-\psi\right),\qquad v_{cmd}=K_d\,d,\quad \omega_{cmd}=K_\psi\,\alpha \]
+\[ \mathrm{ready}=\mathrm{latch}\left(\int\left[\,g=\mathrm{Track}\ \wedge\ a_o\le A_r\ \wedge\ b_{abs}\ \wedge\ b_{wp}\,\right]dt\ \ge T_R\right) \]
 
-\[ v_{cmd}=\omega_{cmd}=0,\qquad \mathbf{V}_{cmd}=\begin{bmatrix}v_{cmd}\\ k_w\,\omega_{cmd}\end{bmatrix} \]
+\[ h=\neg\,\mathrm{ready}\vee(c_f\ne0)\vee(g\ne\mathrm{Track})\vee\neg\,\mathrm{armed}\vee b_{done}\vee\neg\,b_{wp}\vee(a_o>A_s)\vee b_{to} \]
 
-\[ \psi_{line}=\mathrm{atan2}(d_2,d_1),\quad \mathbf{d}=\mathbf{w}_2-\mathbf{w}_1,\quad L=\|\mathbf{d}\|,\quad \mathbf{t}=\begin{bmatrix}\cos\psi_{line}\\ \sin\psi_{line}\end{bmatrix} \]
+\[ b_{vel}=\neg\left(\|\mathbf{v}_z\|>V_{max}\ \vee\ \left(t_{z}>T_{z,st}\wedge|v_s|>v_{min}\right)\right) \]
 
-\[ d_r=\min\left(V_r\max(0,\ t-t_{L0}),\ L\right),\quad \mathbf{p}_r=\mathbf{w}_1+d_r\,\mathbf{t},\quad \theta_r=\psi_{line}+\psi_{ff},\quad v_r=\begin{cases}V_r & d_r<L\\ 0 & d_r=L\end{cases} \]
+\[ a_o \]
 
-\[ \begin{bmatrix}e_x\\ e_y\end{bmatrix}=\begin{bmatrix}\cos\psi & \sin\psi\\ -\sin\psi & \cos\psi\end{bmatrix}(\mathbf{p}_r-\mathbf{p}_c),\qquad e_\theta=\mathrm{wrap}(\theta_r-\psi) \]
+\[ A_r,\ A_s \]
 
-\[ v_{cmd}=v_r\cos e_\theta+K_x\,\mathrm{sat}_{[-e_{max},\,e_{max}]}(e_x),\qquad \omega_{cmd}=K_y\,e_y+K_\theta\sin e_\theta \]
+\[ b_{abs},\ b_{wp} \]
 
-\[ s_{rem}=(\mathbf{w}_2-\mathbf{p}_c)^{\top}\mathbf{t},\qquad e_{ct}=\left|(\mathbf{p}_c-\mathbf{w}_1)^{\top}\begin{bmatrix}-\sin\psi_{line}\\ \cos\psi_{line}\end{bmatrix}\right| \]
+\[ T_R \]
+
+\[ c_f \]
+
+\[ b_{to} \]
+
+\[ V_{max},\ T_{z,st},\ v_{min} \]
+
+\[ (\mathbf{w}_1,\mathbf{w}_2)=\begin{cases}(\mathbf{p}_{0},\ \mathbf{W}_1) & i=1\\ (\mathbf{W}_{i-1},\ \mathbf{W}_i) & 2\le i\le n\end{cases},\qquad i=\min\left(n,\ \max(1,\ i[k-1])\right) \]
+
+\[ \mathbf{e}=\mathbf{w}_1-\mathbf{p},\quad \beta=\mathrm{wrap}\left(\mathrm{atan2}(e_2,\,e_1)-\psi\right),\qquad v_c=K_d\|\mathbf{e}\|,\quad \omega_c=K_t\,\beta \]
+
+\[ \mathrm{stop}:\quad v_c=\omega_c=0 \]
+
+\[ \mathbf{W}_i \]
+
+\[ n \]
+
+\[ \mathbf{p}_0 \]
+
+\[ K_d,\ K_t \]
+
+\[ \epsilon_w \]
+
+\[ v_c,\ \omega_c \]
 
 \[ \mathbf{w}_1 \]
 
 \[ \mathbf{w}_2 \]
 
+\[ d_1 \]
+
+\[ d_2 \]
+
+\[ \psi_P \]
+
 \[ \mathbf{p}_r \]
 
-\[ d_r=V_r(t-t_{L0}) \]
+\[ v_{ref}\,\mathbf{t} \]
 
-\[ \mathbf{f}(\psi) \]
+\[ \mathbf{n} \]
 
-\[ (e_x,e_y) \]
+\[ e_x \]
 
-\[ \psi_{line}=\mathrm{atan2}(d_2,d_1)+\psi_{ff}\quad(\text{v10 I2}),\qquad e_\psi=\mathrm{wrap}(\psi_{line}-\psi) \]
+\[ e_y \]
 
-\[ |e_\psi|>\theta_{180}\ \wedge\ e_\psi\ge0\ \ \Rightarrow\ \ e_\psi\leftarrow e_\psi-2\pi \]
+\[ \psi_P+\psi_{ff} \]
 
-\[ \omega_{turn}=\mathrm{sat}_{W_{max}}\left(\max\left(K_\psi|e_\psi|,\ \omega_{fl}\right)\mathrm{sgn}(e_\psi)\right),\qquad \omega_{fl}=\begin{cases}W_{min} & |e_\psi|>6^\circ\\ W_{min,f} & \text{otherwise}\end{cases} \]
+\[ \mathbf{d}=\mathbf{w}_2-\mathbf{w}_1=\begin{bmatrix}d_1\\ d_2\end{bmatrix},\quad L=\|\mathbf{d}\|,\quad \psi_P=\mathrm{atan2}(d_2,\,d_1) \]
 
-\[ e_f=(\mathbf{w}_1-\mathbf{p}_c)^{\top}\mathbf{f}(\psi),\qquad v_{hold}=\mathrm{sat}_{V_{hm}}\left(K_h\,\mathrm{dz}_{\delta_h}(e_f)\right) \]
+\[ \mathbf{t}=\begin{bmatrix}\cos\psi_P\\ \sin\psi_P\end{bmatrix},\quad \mathbf{n}=\begin{bmatrix}-\sin\psi_P\\ \cos\psi_P\end{bmatrix} \]
 
-\[ \omega_{cmd} \]
+\[ s_r=\min\left(v_{ref}\max(0,\,t-t_0),\ L\right),\quad \mathbf{p}_r=\mathbf{w}_1+s_r\,\mathbf{t} \]
 
-\[ \pm45^\circ/\mathrm{s} \]
+\[ \begin{bmatrix}e_x\\ e_y\end{bmatrix}=R(\psi)^{\top}(\mathbf{p}_r-\mathbf{p}),\quad e_\psi=\mathrm{wrap}(\psi_P+\psi_{ff}-\psi) \]
 
-\[ k_w \]
+\[ s_{rem}=(\mathbf{w}_2-\mathbf{p})^{\top}\mathbf{t},\quad e_{ct}=(\mathbf{p}-\mathbf{w}_1)^{\top}\mathbf{n} \]
+
+\[ v_c=v_r\cos e_\psi+K_x\,\mathrm{sat}_{e_{max}}(e_x),\qquad v_r=\begin{cases}v_{ref} & s_r<L\\ 0 & s_r=L\end{cases} \]
+
+\[ \omega_c=K_y\,e_y+K_\psi\sin e_\psi \]
+
+\[ v_c\leftarrow\mathrm{sat}_{[0,\ 0.15]}(v_c),\qquad \omega_c\leftarrow\mathrm{sat}_{45^\circ/\mathrm{s}}(\omega_c) \]
+
+\[ v_{ref} \]
+
+\[ \psi_{ff} \]
+
+\[ K_x,\ K_y,\ K_\psi \]
+
+\[ e_{max} \]
+
+\[ t_0 \]
+
+\[ \psi_d=\mathrm{atan2}(d_2,\,d_1)+\psi_{ff},\qquad e_\psi=\mathrm{wrap}(\psi_d-\psi) \]
+
+\[ e_\psi>\frac{5\pi}{6}\ \ \Rightarrow\ \ e_\psi\leftarrow e_\psi-2\pi\quad(\mathrm{clockwise\ until}\ |e_\psi|<\pi/2) \]
+
+\[ e_f=(\mathbf{w}_1-\mathbf{p})^{\top}\mathbf{f}(\psi),\qquad v_c=\mathrm{sat}_{V_h}\left(K_h\,\mathrm{dz}_{\delta_h}(e_f)\right) \]
+
+\[ \psi_d \]
+
+\[ 5\pi/6 \]
+
+\[ K_h,\ V_h,\ \delta_h \]
+
+\[ \mathrm{dz}_\delta(\cdot) \]
+
+\[ |e_\psi|>15^\circ \]
+
+\[ 2^\circ<|e_\psi|\le15^\circ \]
+
+\[ s\,\omega_m>3^\circ/\mathrm{s} \]
+
+\[ \mathrm{cut}:\ \ s\,e_\psi<e_{l}+t_{l}\max(0,\,s\,\omega_m)\ \ \vee\ \ s\,\omega_m<-r_b \]
+
+\[ u_{K}=\min\left(u_{K,max},\ u_{K,0}+\dot u_K\,t_K\right),\quad u_{R}=u_{run},\quad u_{P}=\min\left(u_{P,max},\ u_{P,0}+j\,\Delta u_P\right) \]
+
+\[ W=s\,\frac{\max(0,\ u-c_s)}{k_u},\qquad k_u=2P_e,\qquad s=\mathrm{sgn}(e_\psi)\ \ (\mathrm{fixed\ at\ start}) \]
+
+\[ u_{K,0},\ \dot u_K,\ u_{K,max} \]
+
+\[ u_{run} \]
+
+\[ u_{P,0},\ \Delta u_P,\ u_{P,max} \]
+
+\[ e_l,\ t_l,\ r_b \]
+
+\[ c_s \]
+
+\[ P_e \]
+
+\[ \omega_c \]
+
+\[ \mathrm{sat}_{45^\circ/\mathrm{s}} \]
 
 \[ e_\omega \]
 
 \[ K_P+\frac{K_IT_s}{z-1} \]
 
-\[ \pm0.5 \]
-
-\[ W_{pid} \]
+\[ \mathrm{sat}_{0.5} \]
 
 \[ W \]
 
-\[ f_c=3\,\mathrm{Hz} \]
+\[ \frac{1}{\tau_fs+1} \]
 
 \[ \omega_m \]
 
-\[ e_\omega[k]=k_w\,\mathrm{sat}_{45^\circ/s}\left(\omega_{cmd}[k]\right)-k_w\,\omega_f[k],\qquad \omega_f\leftarrow a\,\omega_f+(1-a)\,\omega_m,\quad a=e^{-2\pi f_cT_s} \]
+\[ \omega_f \]
 
-\[ W_{pid}[k]=\mathrm{sat}_{[-\ell,\ \ell]}\left(K_Pe_\omega[k]+x_I[k]\right),\qquad x_I[k+1]=x_I[k]+K_IT_s\,e_\omega[k]\quad(\text{clamping}) \]
+\[ e_\omega[k]=k_w\left(\mathrm{sat}_{45^\circ/\mathrm{s}}(\omega_c[k])-\omega_f[k]\right),\qquad \omega_f[k]=a\,\omega_f[k-1]+(1-a)\,\omega_m[k],\quad a=e^{-2\pi f_cT_s} \]
 
-\[ \text{CUT}:\quad s\,e<e_{l0}+t_l\max(0,\ s\,r)\ \ \vee\ \ s\,r<-r_b \]
+\[ W[k]=\mathrm{sat}_{0.5}\left(K_Pe_\omega[k]+\xi_\omega[k]\right),\qquad \xi_\omega[k+1]=\xi_\omega[k]+K_IT_s\,e_\omega[k]\quad(\mathrm{clamping}) \]
 
-\[ u_{KICK}=\min\left(u_{k,max},\ u_{k0}+\dot u_k\,t_k\right),\quad u_{RUN}=u_{run},\quad u_{PULSE}=\min\left(u_{p,max},\ \max(u_p,\ \bar u)\right) \]
+\[ K_P,\ K_I \]
 
-\[ W=s\,\frac{\max(0,\ u-c_s)}{k_u}\ \ (u>0),\qquad c_s=\begin{cases}c_{ccw}=(DB_{R,f}+DB_{L,r})/2 & s>0\\ c_{cw}=(DB_{L,f}+DB_{R,r})/2 & s<0\end{cases},\quad k_u=2P_e \]
+\[ f_c \]
 
-\[ v_{cmd} \]
+\[ W=0.5 \]
 
-\[ a_{up},\ a_{dn} \]
+\[ v_c \]
 
-\[ v_r \]
-
-\[ f_v=1.5\,\mathrm{Hz} \]
+\[ \frac{1}{\tau_vs+1} \]
 
 \[ v_s \]
 
 \[ K_{FF} \]
 
-\[ K_p+\frac{K_i}{s} \]
+\[ K_{P,v}+\frac{K_{I,v}}{s} \]
 
-\[ [-0.2,\ 0.5] \]
+\[ \mathrm{sat}_{[-0.2,\,0.5]} \]
 
 \[ V \]
 
 \[ u \]
 
-\[ v_r\leftarrow v_r+\mathrm{sat}_{[-a_{dn}T_s,\ a_{up}T_s]}(v_{cmd}-v_r),\qquad v_s\leftarrow a\,v_s+(1-a)\,v_r,\quad a=e^{-2\pi f_vT_s} \]
+\[ v_r[k]=v_r[k-1]+\mathrm{sat}_{[-a_{dn}T_s,\ a_{up}T_s]}\left(v_c[k]-v_r[k-1]\right),\qquad v_s[k]=a_v\,v_s[k-1]+(1-a_v)\,v_r[k] \]
 
-\[ V=\begin{cases}\mathrm{sat}(K_{FF}v_s) & \mathrm{reset},\ |v_s|\ge10^{-3}\\ 0 & \mathrm{reset},\ |v_s|<10^{-3}\\ \mathrm{sat}(K_{FF}v_s) & \neg\,k_{vel}\\ \mathrm{sat}\left(K_{FF}v_s+K_p(v_s-u)+x_i\right) & \text{otherwise}\end{cases} \]
+\[ V=\begin{cases}\mathrm{sat}(K_{FF}v_s) & \mathrm{turn\ or\ stop},\ \mathrm{or}\ \neg b_{vel}\\ \mathrm{sat}\left(K_{FF}v_s+K_{P,v}(v_s-u)+\xi_v\right) & \mathrm{otherwise}\end{cases} \]
 
-\[ x_i\leftarrow\mathrm{sat}_{I_{max}}\left(x_i+K_iT_s(v_s-u)\right),\qquad W_{act}=k_w\,\omega_f \]
+\[ \xi_v\leftarrow\mathrm{sat}_{I_{max}}\left(\xi_v+K_{I,v}T_s(v_s-u)\right) \]
 
-\[ P_e=P-\max(DB),\quad v=\mathrm{sat}_1\left(\frac{V}{0.5}\right),\quad w=\mathrm{sat}_1\left(\frac{W}{0.5}\right),\quad S=\mathrm{sat}_{c_tP_e}(\sigma_s\,w\,P_e),\quad T=\mathrm{sat}_{P_e-|S|}(\sigma_t\,v\,P_e) \]
+\[ a_{up},\ a_{dn} \]
 
-\[ L=T-S,\quad R=T+S,\qquad L^{\prime}=L+DB_L(\mathrm{sgn}(L))\,\mathrm{sat}_1\left(\frac{L}{\varepsilon}\right),\quad R^{\prime}=R+DB_R(\mathrm{sgn}(R))\,\mathrm{sat}_1\left(\frac{R}{\varepsilon}\right) \]
+\[ f_v \]
 
-\[ \mathrm{PWM}_L=\mathrm{sat}_{[1100,\,1900]}(1500+L^{\prime}),\qquad \mathrm{PWM}_R=\mathrm{sat}_{[1100,\,1900]}(1500-R^{\prime}) \]
+\[ K_{FF},\ K_{P,v},\ K_{I,v} \]
 
-\[ \mathbf{d}=\mathbf{r}_{pen0}-\mathbf{r}_{tag},\quad \mathbf{c}_0=\mathbf{p}_{tag}+R(\psi)\,\mathbf{d},\quad \hat{\mathbf{u}}=\frac{\mathbf{w}_2-\mathbf{w}_1}{\|\mathbf{w}_2-\mathbf{w}_1\|},\quad \mathbf{p}^{*}=\mathbf{w}_1+\left(\hat{\mathbf{u}}^{\top}(\mathbf{c}_0-\mathbf{w}_1)\right)\hat{\mathbf{u}} \]
+\[ I_{max} \]
 
-\[ \mathbf{s}^{*}=\begin{cases}\mathbf{c}_s+1000\left(R(\psi)^{\top}(\mathbf{p}^{*}-\mathbf{p}_{tag})-\mathbf{d}\right) & \text{Line}\ \wedge\ \mathrm{idx}\ge i_{xy}\\ \mathbf{c}_s & \text{otherwise}\end{cases} \]
+\[ V=0.5 \]
 
-\[ \mathbf{s}_{cmd}[k]=\mathbf{s}_{cmd}[k-1]+\mathrm{sat}_{\rho T_s}\left(\mathrm{sat}_{[s_{lo},\,s_{hi}]}(\mathbf{s}^{*})-\mathbf{s}_{cmd}[k-1]\right) \]
+\[ P_e=P-\max(DB),\qquad \bar v=\mathrm{sat}_1\left(\frac{V}{0.5}\right),\qquad \bar w=\mathrm{sat}_1\left(\frac{W}{0.5}\right) \]
+
+\[ S=\mathrm{sat}_{P_e}\left(\bar w\,P_e\right),\qquad T=\mathrm{sat}_{P_e-|S|}\left(\bar v\,P_e\right),\qquad L=T-S,\quad R=T+S \]
+
+\[ L^{\prime}=L+DB_L(\mathrm{sgn}\,L)\,\mathrm{sat}_1\left(\frac{L}{\varepsilon}\right),\qquad R^{\prime}=R+DB_R(\mathrm{sgn}\,R)\,\mathrm{sat}_1\left(\frac{R}{\varepsilon}\right) \]
+
+\[ \mathrm{PWM}_L=\mathrm{sat}_{[1100,\,1900]}\left(1500+L^{\prime}\right),\qquad \mathrm{PWM}_R=\mathrm{sat}_{[1100,\,1900]}\left(1500-R^{\prime}\right) \]
+
+\[ P \]
+
+\[ DB \]
+
+\[ \varepsilon \]
+
+\[ \boldsymbol{\delta}=\mathbf{r}_s-\mathbf{r}_t,\qquad \mathbf{c}_0=\hat{\mathbf{p}}_t+R(\psi)\,\boldsymbol{\delta},\qquad \mathbf{p}^{*}=\mathbf{w}_1+\left(\mathbf{t}^{\top}(\mathbf{c}_0-\mathbf{w}_1)\right)\mathbf{t} \]
+
+\[ \mathbf{s}^{*}=\begin{cases}\mathbf{s}_0+10^{3}\left(R(\psi)^{\top}(\mathbf{p}^{*}-\hat{\mathbf{p}}_t)-\boldsymbol{\delta}\right) & \mathrm{line\ tracking},\ i\ge2\\ \mathbf{s}_0 & \mathrm{otherwise}\end{cases} \]
+
+\[ \mathbf{s}_{cmd}[k]=\mathbf{s}_{cmd}[k-1]+\mathrm{sat}_{\rho T_s}\left(\mathrm{sat}_{[0,\,50]}(\mathbf{s}^{*})-\mathbf{s}_{cmd}[k-1]\right) \]
+
+\[ \mathbf{s}_0 \]
+
+\[ \rho \]
+
+\[ \mathbf{s}^{*},\ \mathbf{s}_{cmd} \]
+
+\[ g_p,\ g_v,\ \Delta t_{min} \]
+
+\[ \tau,\ \alpha,\ g,\ d_r \]
+
+\[ T_v,\ T_{fb},\ k_r,\ v_h \]
+
+\[ N_a,\ \tau_r \]
+
+\[ T_R,\ A_r,\ A_s \]
+
+\[ \epsilon_w,\ K_d,\ K_t \]
+
+\[ v_{ref},\ e_{max} \]
+
+\[ K_x,\ K_y,\ K_\psi,\ \psi_{ff} \]
+
+\[ K_P,\ K_I,\ f_c,\ k_w \]
+
+\[ u_{K,0},\ u_{run},\ u_{P,0} \]
+
+\[ e_l,\ t_l \]
+
+\[ a_{up},\ a_{dn},\ f_v \]
+
+\[ P,\ P_e,\ \varepsilon \]
+
+\[ \mathbf{s}_0,\ \rho \]
 

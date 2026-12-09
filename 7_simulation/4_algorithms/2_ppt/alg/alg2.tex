@@ -1,0 +1,26 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.73in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 2}\ \ Velocity-aided position estimator\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require held sample $\mathbf{z}$, velocity $\mathbf{v}_z$, heading $\psi$, previous smoothed command $v_s[k-1]$
+\State $\mathbf{v}_w\gets\mathbf{v}_z$; use $\bar u\,\mathbf{f}(\psi)$ if $\mathbf{v}_z$ is stale, $\mathbf{0}$ after $T_v+T_{fb}$
+\If{$|v_s[k-1]|<v_h$} $\mathbf{v}_w\gets\mathbf{0}$ \Comment{hold in turns and stops}\EndIf
+\State $\hat{\mathbf{p}}_t\gets\hat{\mathbf{p}}_t+T_s\mathbf{v}_w$ \Comment{prediction}
+\If{a new sample $\mathbf{z}$ has arrived}
+  \State $\boldsymbol{\nu}\gets\mathbf{z}-\hat{\mathbf{p}}_t$
+  \If{$\|\boldsymbol{\nu}\|>d_r$} $\hat{\mathbf{p}}_t\gets\mathbf{z}$ \Comment{re-initialise}
+  \ElsIf{reconverging} $\hat{\mathbf{p}}_t\gets\hat{\mathbf{p}}_t+\min(1,k_r\alpha)\boldsymbol{\nu}$
+  \ElsIf{$\|\boldsymbol{\nu}\|<g$} $\hat{\mathbf{p}}_t\gets\hat{\mathbf{p}}_t+\alpha\boldsymbol{\nu}$ \Comment{correction}
+  \Else \ mark rejected; reconverge after 2 s of rejections
+  \EndIf
+\EndIf
+\Ensure tag position estimate $\hat{\mathbf{p}}_t$
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

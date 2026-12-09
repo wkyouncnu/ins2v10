@@ -1,0 +1,20 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{7.60in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 8}\ \ Speed loop\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require command $v_c$, measured speed $u$, mode, flag $b_{vel}$
+\State rate-limit and low-pass $v_c$ to $v_s$
+\If{turn or stop} $\xi_v\gets0$; $V\gets\mathrm{sat}(K_{FF}v_s)$
+\ElsIf{$\neg b_{vel}$} $V\gets\mathrm{sat}(K_{FF}v_s)$ \Comment{integrator held}
+\Else\ $V\gets\mathrm{sat}(K_{FF}v_s+K_{P,v}(v_s-u)+\xi_v)$; update $\xi_v$
+\EndIf
+\Ensure throttle effort $V$
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}

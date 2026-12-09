@@ -1,0 +1,26 @@
+\documentclass[border=1pt]{standalone}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath,algpseudocode,listings,xcolor}
+\algrenewcommand\algorithmicrequire{\textbf{Input:}}
+\algrenewcommand\algorithmicensure{\textbf{Output:}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,keywordstyle=\color[rgb]{0.0,0.2,0.6}\bfseries,
+  commentstyle=\color[rgb]{0.2,0.45,0.2}\itshape,stringstyle=\color[rgb]{0.6,0.1,0.1},numbers=left,numberstyle=\tiny\color{gray},
+  numbersep=5pt,columns=fullflexible,keepspaces=true,showstringspaces=false,frame=lines,framerule=0.4pt,xleftmargin=12pt,
+  morekeywords={persistent,max,min,abs,atan2,sqrt,hypot,sin,cos}}
+\begin{document}
+\begin{minipage}{5.83in}\hrule height 0.8pt\vspace{2.5pt}\noindent\textbf{Algorithm 1}\ \ Measurement validation (every $T_s$)\par\vspace{2.5pt}\hrule height 0.4pt\vspace{1pt}\begin{algorithmic}[1]
+\Require stamped sample $(\mathbf{z}_k,\mathbf{v}_{z,k},t_k)$, state $g\in\{$NoData, Acquire, Track, Stale$\}$
+\If{a new stamp has arrived}
+  \State $b\gets[\,n_{min}\le n_{zk}\le n_{max}\,]$
+  \If{$g=$ NoData} \State accept if $b$; $g\gets$ Acquire
+  \ElsIf{$g\in\{$Acquire, Track$\}$} \State accept if $b$ (and $\neg r_1\wedge\neg r_2$ when the step check is enabled)
+  \ElsIf{$g=$ Stale} \State accept if $b$ and the jump is plausible; $g\gets$ Acquire
+  \State fault if the re-acquisition jump is too large
+  \EndIf
+  \If{accepted} $(\mathbf{z}_a,\mathbf{v}_a,t_a)\gets(\mathbf{z}_k,\mathbf{v}_{z,k},t_k)$ \EndIf
+\EndIf
+\If{$g=$ Acquire for $T_{acq}$} $g\gets$ Track \EndIf
+\If{$g\in\{$Acquire, Track$\}$ and $t-t_a>T_{stale}$} $g\gets$ Stale \EndIf
+\Ensure held sample $(\mathbf{z}_a,\mathbf{v}_a)$, state $g$
+\end{algorithmic}\vspace{1pt}\hrule height 0.8pt\end{minipage}
+\end{document}
