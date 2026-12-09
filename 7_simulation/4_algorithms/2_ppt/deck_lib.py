@@ -20,12 +20,45 @@ LGREY = RGBColor(0x8A, 0x97, 0xA8); RULE = RGBColor(0xC8, 0xD0, 0xDA); WHITE = R
 TINT = RGBColor(0xEA, 0xF1, 0xF8); GOLD = RGBColor(0xFF, 0xF4, 0xD6); ORANGE = RGBColor(0xC2, 0x5A, 0x12); BODY = RGBColor(0x1A, 0x24, 0x30)
 INK = RGBColor(0x1A, 0x1A, 0x1A); SHADE = RGBColor(0xEE, 0xEE, 0xEE)   # diagrams
 FONT = '맑은 고딕'; SERIF = 'Cambria'
+LANG = os.environ.get('DECK_LANG', 'ko')     # 'en': every Korean string is looked up in en.TR
+TR = {}
+if LANG == 'en':
+    from en import TR
+    FONT = 'Calibri'
+
+
+SMALL = {'a', 'an', 'and', 'of', 'the', 'to', 'with', 'for', 'in', 'on', 'at', 'by', 'from'}
+
+
+def title_case(t):
+    """English slide title: capitalise lowercase words and hyphen parts, except small words not at the start."""
+    out = []
+    for i, w in enumerate(t.split(' ')):
+        parts = w.split('-')
+        out.append('-'.join(p[:1].upper() + p[1:] if p[:1].islower() and (p not in SMALL or (i == 0 and j == 0)) else p
+                            for j, p in enumerate(parts)))
+    return ' '.join(out)
+
+
+def sentence_case(t):
+    """English chip label: plain capitalised words after the first become lowercase (ZeroKey, PWM, XY kept)."""
+    ws = t.split(' ')
+    return ' '.join([ws[0]] + [w.lower() if len(w) > 1 and w[0].isupper() and w[1:].islower() else w for w in ws[1:]])
+
+
+def tr(t):
+    """Text in the deck language (Korean strings are the keys of en.TR)."""
+    return TR.get(t, t) if isinstance(t, str) else t
+
+
 ALL_EQ = []
 import re
 SUBS = re.compile(u'(?<![\\w_.])([^\\W\\d_][\u0302\u0307]?)_(?!INDI)((?:[^\\W_]|,){1,4})(?![\\w_(])', re.UNICODE)
 
 
 def add_rich(p, txt, size, bold, italic, color, font):
+    txt = tr(txt)
+    if font == '맑은 고딕': font = FONT
     pos = 0
     def run(t, it=None, sub=False):
         r = p.add_run(); r.text = t
@@ -107,6 +140,8 @@ class Deck:
         return r
 
     def slide(self, title, sub=None, tags=(), cite=None, note=None):
+        title, sub, cite, note, tags = tr(title), tr(sub), tr(cite), tr(note), [tr(t) for t in tags]
+        if LANG == 'en': title = title_case(title)
         s = self.p.slides.add_slide(self.blank)
         bg = s.background.fill; bg.solid(); bg.fore_color.rgb = WHITE
         wt = 12.43 - sum(0.11 * len(t) + 0.28 for t in tags)
@@ -130,6 +165,8 @@ class Deck:
         return s
 
     def section(self, num, title, chips=(), note=None, pic=None):
+        num, title, note, chips = tr(num), tr(title), tr(note), [tr(c) for c in chips]
+        if LANG == 'en': chips = [sentence_case(c) for c in chips]
         s = self.p.slides.add_slide(self.blank)
         bg = s.background.fill; bg.solid(); bg.fore_color.rgb = WHITE
         self.text(s, 0.8, 2.2, 5.4, 0.5, num, 20, True, color=BLUE)
@@ -151,6 +188,7 @@ class Deck:
 
     def img(self, s, path, x, y, w, h, cap=None, alt=None):
         """Picture fitted without cropping. Optional caption band under it."""
+        cap = tr(cap)
         if cap:
             h2 = h - 0.32
         else:
@@ -178,6 +216,7 @@ class Deck:
     def _lines(self, txt, w, size):
         # local copy: Hangul is about one em wide, Latin about half (the original counted every
         # character as half an em, which under-counted Korean lines and let paragraphs overlap)
+        txt = tr(txt)
         avail = int(w * 72 * 0.96)
         n = 0
         for para in txt.split('\n'):
@@ -187,6 +226,7 @@ class Deck:
 
     def flow(self, s, items, x=0.45, y=1.3, w=12.43, bottom=6.9, scale=1.75, size=14, gap=0.09):
         """items: ('h',text) heading, ('t',text) paragraph, ('b',text) bullet, ('e',latex) equation. Scales equations to fit."""
+        items = [(k, v if k == 'e' else tr(v)) for k, v in items]
         def height(sc):
             t = 0
             for k, v in items:

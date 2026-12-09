@@ -68,6 +68,19 @@ def code_file(name):
     return open(os.path.join(CODE, name), encoding='utf-8').read()
 
 
+def strip_comment(l):
+    """MATLAB line without its % comment. A quote opens a string only where a transpose cannot stand."""
+    q = False
+    for i, ch in enumerate(l):
+        if ch == "'":
+            prev = l[:i].rstrip()[-1:] if not q else ''
+            if q or not (prev.isalnum() or prev in ")]}_.'"):
+                q = not q
+        elif ch == '%' and not q:
+            return l[:i]
+    return l
+
+
 def excerpt(name, start, end, tail=''):
     """Lines of a model MATLAB script from the line containing `start` to the line containing `end`, comments removed."""
     ls = code_file(name).split('\n')
@@ -75,7 +88,7 @@ def excerpt(name, start, end, tail=''):
     j = next(k for k in range(i, len(ls)) if end in ls[k])
     out = []
     for l in ls[i:j + 1]:
-        c = l.split('%')[0].rstrip() if '%' in l and "'" not in l else l.rstrip()
+        c = strip_comment(l).rstrip()
         if c.strip():
             out.append(c)
     ind = min(len(l) - len(l.lstrip()) for l in out)
@@ -101,15 +114,16 @@ def title_like(s):
 s = D.p.slides.add_slide(D.blank)
 s.background.fill.solid(); s.background.fill.fore_color.rgb = WHITE
 D.text(s, 0.7, 1.35, 6.4, 0.4, 'AI Field Robotics Lab · Chungnam National University', 12, True, color=GREY)
-D.text(s, 0.7, 1.9, 6.3, 1.8, ['자석 흡착식 벽면 궤도 로봇의', '직선 경로 추종 제어 알고리즘'], 30, True, color=NAVY, font=SERIF)
-D.text(s, 0.7, 3.55, 6.3, 0.9, 'Straight-Line Path Tracking Control of a Magnet-Adhesion Wall-Climbing Tracked Robot with an XY Pen Stage',
+D.text(s, 0.7, 1.9, 6.3, 1.8, ['자석 흡착식 벽면 궤도 로봇의', '직선 경로 추종 제어 알고리즘'], 30 if LANG != 'en' else 25, True, color=NAVY, font=SERIF)
+D.text(s, 0.7, 3.55, 6.3, 0.9, 'Straight-Line Path Tracking Control of a Magnet-Adhesion Wall-Climbing Tracked Robot with an XY Pen Stage'
+       if LANG != 'en' else 'Magnet-adhesion wall-climbing tracked robot with an XY pen stage: estimation, guidance, control and allocation',
        15, False, True, color=GREY, font=TNR)
 D.text(s, 0.7, 4.65, 6.0, 1.3, ['· UWB/초음파 측위(ZeroKey) 기반 위치·heading 추정', '· 가상 기준점 추종 유도와 요 각속도 PI 제어',
                                 '· 제자리 선회 구동 상태기계와 궤도 PWM 배분', '· XY 스테이지 펜 위치 보정'], 13, color=BODY)
 h = fig(s, *figs.frames()[:2], 7.3, 1.2, 5.6, figs.frames()[2],
         {'xI': r'x_I', 'yI': r'y_I', 'zI': r'z_I', 'xB': r'x_B', 'yB': r'y_B', 'psi': r'\psi'})
 title_like(s)
-s.notes_slide.notes_text_frame.text = '벽면에서 직선을 따라 주행하며 펜으로 선을 그리는 궤도 로봇의 최종 제어 알고리즘 정리.'
+s.notes_slide.notes_text_frame.text = tr('벽면에서 직선을 따라 주행하며 펜으로 선을 그리는 궤도 로봇의 최종 제어 알고리즘 정리.')
 
 # =============================================================== Outline
 s = D.slide('목차', '추정 → 감시 → 유도 → 제어 → 배분의 순서로 정리함')
@@ -760,7 +774,7 @@ refs = ['W. Zou, J. Angeles, K. Hassani, "Dynamic modeling and trajectory tracki
         'Y. Kanayama, Y. Kimura, F. Miyazaki, T. Noguchi, "A stable tracking control method for an autonomous mobile robot," Proc. IEEE ICRA, pp. 384–389, 1990. doi:10.1109/ROBOT.1990.126006',
         'R. Mahony, T. Hamel, J.-M. Pflimlin, "Nonlinear complementary filters on the special orthogonal group," IEEE Trans. Automatic Control, vol. 53, no. 5, pp. 1203–1218, 2008. doi:10.1109/TAC.2008.923738',
         '제어기 원본 Simulink 모델: https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink']
-D.text(s, 0.45, 1.4, 12.43, 4.8, ['[%d] %s' % (i + 1, r) for i, r in enumerate(refs)], 13, font=TNR)
+D.text(s, 0.45, 1.4, 12.43, 4.8, ['[%d] %s' % (i + 1, tr(r)) for i, r in enumerate(refs)], 13, font=TNR)
 bullets(s, ['[3] 의 차체 좌표 오차 기반 추종 법칙이 가상 기준점 추종의 기본형이며, 본 제어기는 전진 오차 포화와 crab 각 피드포워드를 더한 형태',
             '[4] 의 상보 필터 구조(고역 경로 적분 + 저역 경로 보정)를 위치 추정에 적용'], 0.45, 5.4, 12.43, 12)
 

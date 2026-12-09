@@ -17,6 +17,7 @@
 | Original v9 simulation video (2x / real time) | [7_videos/base_live_view.mp4](7_videos/base_live_view.mp4), [7_videos/base_live_view_1x.mp4](7_videos/base_live_view_1x.mp4) |
 | Improved v10 simulation video | [7_videos/improved_live_view.mp4](7_videos/improved_live_view.mp4) |
 | v10 algorithm slides (PPT / PDF) | [8_slides/v10_Algorithm_MathType.pptx](8_slides/v10_Algorithm_MathType.pptx), [8_slides/v10_Algorithm_MathType.pdf](8_slides/v10_Algorithm_MathType.pdf) |
+| v10 algorithm slides, English (PPT / PDF) | [8_slides/v10_Algorithm_MathType_EN.pptx](8_slides/v10_Algorithm_MathType_EN.pptx), [8_slides/v10_Algorithm_MathType_EN.pdf](8_slides/v10_Algorithm_MathType_EN.pdf) |
 | Experiment-simulation sync video (local only, not in the repository) | `7_videos/sim_vs_exp_sync.mp4` |
 
 ## Contents
@@ -80,7 +81,7 @@
 | `7_simulation/4_algorithms/` | Equations and pseudocode of every v10 box | `make_cards.py` -> `1_cards/<box>.png` (shown in each box) |
 | `7_simulation/6_cad/` | Robot STL for video | `AVT-3C.stl` |
 | `7_simulation/7_videos/` | All videos | `base_live_view.mp4`, `base_live_view_1x.mp4`, `improved_live_view.mp4` |
-| `7_simulation/8_slides/` | Slides | `v10_Algorithm_MathType.pptx` / `.pdf` |
+| `7_simulation/8_slides/` | Slides | `v10_Algorithm_MathType.pptx` / `.pdf`, `v10_Algorithm_MathType_EN.pptx` / `.pdf` (English) |
 | `8_experiment/` | Experiment code (no dynamics, ROS 2 hardware). Direct replacement of the existing experiment folder | `field_test.slx`, `setup_run.m`, `plot_results.m`, `README.md` |
 
 - Each folder: figures in `1_img/`, results (.mat) in `2_logs/`. Videos are in `7_videos/`, slides in `8_slides/`

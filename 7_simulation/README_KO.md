@@ -17,6 +17,7 @@
 | 원본 v9 시뮬레이션 동영상 (2배속 / 실제 시간) | [7_videos/base_live_view.mp4](7_videos/base_live_view.mp4), [7_videos/base_live_view_1x.mp4](7_videos/base_live_view_1x.mp4) |
 | 개선 v10 시뮬레이션 동영상 | [7_videos/improved_live_view.mp4](7_videos/improved_live_view.mp4) |
 | v10 알고리즘 발표자료 (PPT / PDF) | [8_slides/v10_Algorithm_MathType.pptx](8_slides/v10_Algorithm_MathType.pptx), [8_slides/v10_Algorithm_MathType.pdf](8_slides/v10_Algorithm_MathType.pdf) |
+| v10 알고리즘 발표자료 영문판 (PPT / PDF) | [8_slides/v10_Algorithm_MathType_EN.pptx](8_slides/v10_Algorithm_MathType_EN.pptx), [8_slides/v10_Algorithm_MathType_EN.pdf](8_slides/v10_Algorithm_MathType_EN.pdf) |
 | 실험·시뮬레이션 동기 영상 (로컬 전용, 저장소 제외) | `7_videos/sim_vs_exp_sync.mp4` |
 
 ## 목차
@@ -80,7 +81,7 @@
 | `7_simulation/4_algorithms/` | v10 상자별 수식과 의사코드 | `make_cards.py` -> `1_cards/<상자>.png` (각 상자 안에 표시) |
 | `7_simulation/6_cad/` | 동영상용 로봇 STL | `AVT-3C.stl` |
 | `7_simulation/7_videos/` | 동영상 모음 | `base_live_view.mp4`, `base_live_view_1x.mp4`, `improved_live_view.mp4` |
-| `7_simulation/8_slides/` | 발표자료 | `v10_Algorithm_MathType.pptx` / `.pdf` |
+| `7_simulation/8_slides/` | 발표자료 | `v10_Algorithm_MathType.pptx` / `.pdf`, `v10_Algorithm_MathType_EN.pptx` / `.pdf` (영문) |
 | `8_experiment/` | 실험용 코드 (동역학 없음, ROS 2 실기). 기존 실험 폴더를 그대로 대체 | `field_test.slx`, `setup_run.m`, `plot_results.m`, `README_KO.md` |
 
 - 각 폴더의 `1_img/` 그림, `2_logs/` 결과 (.mat). 동영상은 `7_videos/`, 발표자료는 `8_slides/`

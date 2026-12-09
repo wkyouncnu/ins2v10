@@ -21,7 +21,7 @@ else
 end
 dxg = x_r - x;  dyg = y_r - y;  ct = cos(theta);  st = sin(theta);
 ex  =  ct * dxg + st * dyg;
-ey  = -st * dxg + ct * dyg;                        % [m] lateral, + = rabbit on the robot's left
+ey  = -st * dxg + ct * dyg;
 eth = atan2(sin(th_r - theta), cos(th_r - theta));
 ex_s = max(-EX_MAX, min(EX_MAX, ex));
 v_cmd     = vr_ff * cos(eth) + KX * ex_s;
