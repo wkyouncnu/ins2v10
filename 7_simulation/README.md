@@ -76,7 +76,7 @@
 | `7_simulation/1_original/` | Original repository source (commit d57978b). Read-only for the builder. Not included in the repository; obtained via link | `Tracked_UGV_ZeroKey_INS2v9_20261207.slx` etc. |
 | `7_simulation/2_baseline/` | Original controller (v9) + dynamics closed loop | `build_base.m`, `sim_setup.m`, `base_compare.m`, `sim_metrics.m`, `sim_runlog.m`, `sim_plot.m`, `sim_animate.m`, `sim_record.m` |
 | `7_simulation/3_improved/` | Improved controller (v10) + same dynamics closed loop, performance comparison with original | `build_improved.m`, `improved_patch.m`, `improved_setup.m`, `improved_compare.m` |
-| `7_simulation/5_tools/` | Layout, check and figure tools | `tidy_all.m`, `layout_flow.m`, `rename_ids.m`, `check_cross.m`, `export_diagram.m` etc. |
+| `7_simulation/5_tools/` | Layout, check and figure tools | `tidy_all.m`, `row_layout.m` (rows, left to right, tags at the ports), `rename_ids.m`, `check_cross.m`, `export_diagram.m` etc. |
 | `7_simulation/4_algorithms/` | Equations and pseudocode of every v10 box | `make_cards.py` -> `1_cards/<box>.png` (shown in each box) |
 | `7_simulation/6_cad/` | Robot STL for video | `AVT-3C.stl` |
 | `7_simulation/7_videos/` | All videos | `base_live_view.mp4`, `base_live_view_1x.mp4`, `improved_live_view.mp4` |

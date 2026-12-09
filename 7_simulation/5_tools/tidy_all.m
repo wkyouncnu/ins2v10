@@ -14,11 +14,18 @@ if nargin > 3 && cards
     add_card(ctl, 'Controller');
 end
 compact_logging([ctl '/Logging']);
-tidy_sub([ctl '/Line_Tracking/Line_Tracking_Mode']);   % nested box
+for k = 1:numel(boxes)                                % nested boxes first (deepest first)
+    N = nested([ctl '/' boxes{k}]);
+    for j = numel(N):-1:1, tidy_sub(N{j}); end
+end
 for k = 1:numel(boxes), tidy_sub([ctl '/' boxes{k}]); end
-for k = 1:numel(extra), tidy_sub([m '/' extra{k}]); end
-if ~strcmp(ctl, m), tidy_sub(ctl); end
-tidy_sub(m);
+for k = 1:numel(extra)
+    N = nested([m '/' extra{k}]);
+    for j = numel(N):-1:1, tidy_sub(N{j}); end
+    tidy_sub([m '/' extra{k}]);
+end
+seq = [boxes, {'SYS_BUS', 'Dashboard', 'Logging'}];   % execution order, left to right, two rows
+if ~strcmp(ctl, m), tidy_sub(ctl, seq); tidy_sub(m); else, tidy_sub(m, seq); end
 end
 
 function add_card(sys, name)
@@ -29,4 +36,15 @@ a = Simulink.Annotation([sys '/eqcard_' name]);
 setImage(a, png);
 p = a.Position; s = 0.75;                     % display at 3/4 of the image size
 a.Position = [30, 15, 30 + round(s * (p(3) - p(1))), 15 + round(s * (p(4) - p(2)))];
+end
+
+function N = nested(sys)
+% plain subsystems below SYS (no charts, MATLAB Function blocks, masks or library links), outer first
+S = find_system(sys, 'LookUnderMasks', 'none', 'FollowLinks', 'off', 'BlockType', 'SubSystem');
+S = S(~strcmp(S, sys));  N = {};
+for i = 1:numel(S)
+    if ~strcmp(get_param(S{i}, 'SFBlockType'), 'NONE') || strcmp(get_param(S{i}, 'Mask'), 'on') || ...
+       ~strcmp(get_param(S{i}, 'LinkStatus'), 'none'), continue, end
+    N{end+1} = S{i}; %#ok<AGROW>
+end
 end

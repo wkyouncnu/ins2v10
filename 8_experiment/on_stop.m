@@ -1,5 +1,5 @@
 function on_stop(M)
-%ON_STOP  StopFcn of Tracked_UGV_ZeroKey_INS2v7_XY_20261201 (INS2v7_XY; file name kept from INS2v6). Saves the log first, then draws the figures.
+%ON_STOP  StopFcn of field_test. Saves the log and its index (log_index) first, then draws the figures.
 %
 %   A log is saved only for a Run started by on_start (token run_token) whose 'out' starts after that
 %   Run's InitFcn. Update Diagram / compile / an old 'out' -> nothing is written.
@@ -33,6 +33,11 @@ function on_stop(M)
             logDir = save_run_log(M, out, tok.cfg);
         catch ME
             warning('on_stop:log', 'Saving the log failed: %s', ME.message);
+        end
+        try
+            if ~isempty(logDir), log_index(logDir); end    % index.md: column groups, ZK sample loss, PF replay
+        catch ME
+            warning('on_stop:index', 'log_index failed: %s', ME.message);
         end
     end
     try

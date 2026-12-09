@@ -1,21 +1,14 @@
-function tidy_sub(sys)
-%TIDY_SUB  Make one subsystem easy to read: few tags, compact, lines by hand.
-%   1. local Goto/From pairs -> direct lines            (untag_local)
-%   2. chains of Bus Selectors -> one selector per input (flat_select)
-%   3. layered layout under the notes                    (layout_flow)
-%   4. selector outputs in the order of their users, layout again (sort_select)
-%   Notes (annotations) are moved to the top-left; blocks start right under them.
+function tidy_sub(sys, names)
+%TIDY_SUB  Make one subsystem easy to read: blocks in rows, left to right, straight short lines.
+%   1. chains of Bus Selectors -> one selector per input (flat_select)
+%   2. notes (annotations) to the top-left
+%   3. row layout under the notes: tops aligned, tags at the ports (row_layout)
 %
 
-untag_local(sys);
 flat_select(sys);
-roomy(sys, 20);
 top = notes_bottom(sys) + 25;
-layout_flow(sys, top);
-sort_select(sys);
-layout_flow(sys, top);
-hug_terminators(sys);
-clear_selectors(sys);
+if nargin < 2, names = {}; end
+if isempty(names), row_layout(sys, top); else, row_layout(sys, top, -2, names); end   % ordered top level: two rows
 end
 
 function roomy(sys, pitch)

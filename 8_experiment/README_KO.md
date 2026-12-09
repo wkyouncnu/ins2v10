@@ -90,12 +90,41 @@ open_system('field_test')
 |---|---|
 | 위치 | `logs\YYYYMMDD_HHMMSS\bag` |
 | 원시 토픽 (수신 시각) | `/zerokey/position`, `/zerokey/vel`, `/zerokey/orientation`, `/zerokey/seq`, `/zerokey/ins_seq`, `/zerokey/ins_state`, `/zerokey/us_state`, `/imu/data`, `/stage/pos`, `/stage/target_pos`, `/motor_pwm`, `/pen/cmd` |
-| 제어기 내부 | `/ins2v10/log` (Float64MultiArray, 10 ms 마다 `run.csv` 한 줄 = 222 채널), `/ins2v10/columns` (열 이름), `/ins2v10/config` (config.json) |
+| 제어기 내부 | `/run/log` (Float64MultiArray, 10 ms 마다 `run.csv` 한 줄 = 222 채널), `/run/columns` (열 이름), `/run/config` (config.json) |
 | 다시 읽기 | `bag2run('logs\...\bag')` → `logs\...\from_bag\run.csv`, `config.json`, `raw_<토픽>.csv` |
 | 그림 | `plot_results('logs\...\from_bag')` |
 | ROS 도구 | `ros2 bag info logs/.../bag` 로도 열림 (sqlite3) |
 | 끄기 | `U.log_bag = 0` |
 | 실패 시 | 경고만 내고 Run·`run.csv` 저장은 그대로 |
+
+### 5.1 원시 센서 로깅 범위
+
+| 센서 | `run.csv` 열 (100 Hz, 직전 값 유지) | rosbag (메시지마다, 수신 시각) |
+|---|---|---|
+| ZeroKey 위치 | `zk_x`, `zk_y`, `zk_z` | `/zerokey/position` |
+| ZeroKey 속도 | `zk_vx`, `zk_vy`, `zk_vz` | `/zerokey/vel` |
+| ZeroKey 자세 (쿼터니언) | `zk_qw`, `zk_qx`, `zk_qy`, `zk_qz` | `/zerokey/orientation` |
+| ZeroKey 순번·상태 | `zk_seq`, `zk_stamp`, `zk_ins_*`, `zk_gstate` | `/zerokey/seq`, `/zerokey/ins_seq`, `/zerokey/ins_state`, `/zerokey/us_state` |
+| Xsens IMU (쿼터니언·가속도·자이로) | `imu_qw`..`imu_qz`, `imu_ax`..`imu_az`, `imu_gx`..`imu_gz` | `/imu/data` |
+| 스테이지 | `stage_pos_X`, `stage_pos_Y`, `s_cmd_X`, `s_cmd_Y` | `/stage/pos`, `/stage/target_pos` |
+| 모터 명령 | `pwm_left`, `pwm_right`, `pwm_sent_*` | `/motor_pwm` |
+
+- ZeroKey 가속도·자이로 원시값: 모델·rosbag 모두 구독하지 않음 (현재 ZeroKey 노드가 해당 토픽을 내지 않음). 노드가 발행하면 `bag_start.m` 토픽 목록과 `ROS_IO` 에 추가
+- 위치 필터 입력 (`p1_raw`, `p2_raw`, `pf_v1`, `pf_v2`, `psi`, `zk_stamp`, `pf_hold`) 이 모두 `run.csv` 에 있음 → 재생 결과가 기록값과 일치 (시뮬레이션 기록으로 확인, 최대 차 9e-15 m)
+- 확인 필요: rosbag 은 MATLAB 콜백 (keep last 50) 으로 기록하므로 Simulink 부하가 크면 메시지 누락 가능. `log_index` 의 순번 점프 수로 확인
+
+### 5.2 로그 색인과 재생
+
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| 1. 실험 | Run → Stop | `logs\<시각>un.csv`, `config.json`, `bag\`, `index.md` (자동) |
+| 2. rosbag 풀기 | `bag2run('logs\<시각>ag')` | `logs\<시각>rom_bagun.csv`, `raw_<토픽>.csv` |
+| 3. 색인 | `log_index('logs\<시각>')` | `index.md`: 열 그룹별 번호, ZK 새 샘플 수·주기·최대 간격, 순번 누락, 원시 토픽별 메시지 수·주기·최대 간격, 필터 재생 차이 |
+| 4. 필터 재생 | `Q = replay_pf('logs\<시각>')` | 기록 입력으로 위치 필터를 다시 계산, `Q.max_diff` = 기록 추정과의 최대 차 |
+| 5. 이득 조정 | `Q = replay_pf('logs\<시각>', struct('tau', 2, 'gate', 0.10))` | 바꾼 `tau`·`gate`·`reset_dist` 등으로 추정 `Q.p_hat` 비교 |
+| 6. 그림 | `plot_results('logs\<시각>')` | 실험 뒤 그림 (4 장) |
+
+- 색인 열 그룹: 원시 ZeroKey · 원시 Xsens IMU · ZK 게이트 · 위치 추정 · 헤딩 추정 · 미션 · 유도 · 요율·제자리 회전·속도 · PWM · 안전 · XY 스테이지 · 버전·스위치 id
 
 ## 6. 기존 실험 코드 대체 점검
 
@@ -123,7 +152,7 @@ open_system('field_test')
 | `field_test.slx` | 실험 모델 | `build_field_test.m` 이 생성 |
 | `setup_run.m` | 사용자 설정 (유일하게 고치는 파일) | 9 절 추가 |
 | `params_internal.m` | 내부 파라미터 | I1, 모델 이름 |
-| `on_start.m`, `on_stop.m`, `save_run_log.m` | 시작·정지·로그 | 같음 |
+| `on_start.m`, `on_stop.m`, `save_run_log.m` | 시작·정지·로그 | `on_stop` 이 `log_index` 호출 |
 | `plot_results.m`, `plot_heading.m`, `plot_zk_pf.m` | 실험 뒤 그림 | 같음 |
 | `runlog_columns.m`, `runlog_fields.m` | 로그 열 이름 | 앞의 것 한 줄 |
 | `zk_*.m`, `xy_pen_step.m`, `pacing_clock.m`, `dash_*`, `+bus_conv_fcns` | 모델이 부르는 함수 | 같음 |
@@ -131,6 +160,7 @@ open_system('field_test')
 | `bag_start.m`, `bag_stop.m`, `bag2run.m` | rosbag | 추가 |
 | `improved_patch.m`, `build_field_test.m` | 모델 생성 (I2 포함) | 추가 |
 | `check_replace.m` | 대체 점검 (6 장) | 추가 |
+| `log_index.m`, `replay_pf.m` | 로그 색인, 위치 필터 재생 (5.2 절) | 추가 |
 
 - 모델 다시 만들기: `build_field_test` (원본 `../7_simulation/1_original/` 필요)
 

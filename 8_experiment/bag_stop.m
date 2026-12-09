@@ -28,13 +28,13 @@ try
         D = readmatrix(fullfile(logDir, 'run.csv'));
         hdr = strtrim(strsplit(fgetl_first(fullfile(logDir, 'run.csv')), ','));
         cfgtxt = fileread(fullfile(logDir, 'config.json'));
-        s = ros2message('std_msgs/String');  s.data = strjoin(hdr, ',');  write(w, '/ins2v10/columns', t0, s);
-        s.data = cfgtxt;                                                  write(w, '/ins2v10/config',  t0, s);
+        s = ros2message('std_msgs/String');  s.data = strjoin(hdr, ',');  write(w, '/run/columns', t0, s);
+        s.data = cfgtxt;                                                  write(w, '/run/config',  t0, s);
         n = size(D, 1);  msgs = cell(n, 1);
         for i = 1:n
             m = ros2message('std_msgs/Float64MultiArray');  m.data = D(i, :).';  msgs{i} = m;
         end
-        write(w, repmat({'/ins2v10/log'}, n, 1), num2cell(t0 + D(:, 1)), msgs);
+        write(w, repmat({'/run/log'}, n, 1), num2cell(t0 + D(:, 1)), msgs);
     end
     fprintf('[bag] saved: %s\n', bagDir);
 catch ME

@@ -76,7 +76,7 @@
 | `7_simulation/1_original/` | 원 저장소 원본 (commit d57978b). 빌더가 읽기만 함. 저장소에는 넣지 않고 링크로 받음 | `Tracked_UGV_ZeroKey_INS2v9_20261207.slx` 외 |
 | `7_simulation/2_baseline/` | 원본 제어기 (v9) + 동역학 폐루프 | `build_base.m`, `sim_setup.m`, `base_compare.m`, `sim_metrics.m`, `sim_runlog.m`, `sim_plot.m`, `sim_animate.m`, `sim_record.m` |
 | `7_simulation/3_improved/` | 개선 제어기 (v10) + 같은 동역학 폐루프, 원본과 성능 비교 | `build_improved.m`, `improved_patch.m`, `improved_setup.m`, `improved_compare.m` |
-| `7_simulation/5_tools/` | 배치·점검·그림 도구 | `tidy_all.m`, `layout_flow.m`, `rename_ids.m`, `check_cross.m`, `export_diagram.m` 외 |
+| `7_simulation/5_tools/` | 배치·점검·그림 도구 | `tidy_all.m`, `row_layout.m` (행 배치, 좌→우, 포트마다 태그), `rename_ids.m`, `check_cross.m`, `export_diagram.m` 외 |
 | `7_simulation/4_algorithms/` | v10 상자별 수식과 의사코드 | `make_cards.py` -> `1_cards/<상자>.png` (각 상자 안에 표시) |
 | `7_simulation/6_cad/` | 동영상용 로봇 STL | `AVT-3C.stl` |
 | `7_simulation/7_videos/` | 동영상 모음 | `base_live_view.mp4`, `base_live_view_1x.mp4`, `improved_live_view.mp4` |
