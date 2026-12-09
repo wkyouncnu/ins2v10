@@ -2,8 +2,8 @@ function T = check_replace()
 %CHECK_REPLACE  Item-by-item check that field_test replaces the original v9 experiment model
 %   table (item, original, improved, same)
 here = fileparts(mfilename('fullpath'));
-addpath(fullfile(fileparts(here), '7_simulation', 'tools'));   % rename_ids
-orig = fullfile(fileparts(here), '7_simulation', 'ins2v9_original', 'Tracked_UGV_ZeroKey_INS2v9_20261207.slx');
+addpath(fullfile(fileparts(here), '7_simulation', '5_tools'));   % rename_ids
+orig = fullfile(fileparts(here), '7_simulation', '1_original', 'Tracked_UGV_ZeroKey_INS2v9_20261207.slx');
 [~, a] = fileparts(orig);  b = 'field_test';
 load_system(orig);  load_system(fullfile(here, [b '.slx']));
 rows = {};

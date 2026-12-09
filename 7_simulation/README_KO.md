@@ -3,12 +3,21 @@
 - 작성: 충남대학교 자율운항시스템공학과 윤원근 교수
 - 검증 대상: <https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink> (commit d57978b, `Tracked_UGV_ZeroKey_INS2v9_20261207.slx`)
 - 비교 기준: AVT3C-XY-Stage-Pen (`MC_Handover/5_XY스테이지`)
-- 개선판: v10 (시뮬레이션 `improved/`, 실험용 `../8_experiment/`)
+- 개선판: v10 (시뮬레이션 `3_improved/`, 실험용 `../8_experiment/`)
 - English: [README.md](README.md)
 
-![폐루프 모델](baseline/img/base_sim.png)
+![폐루프 모델](2_baseline/1_img/base_sim.png)
 
 *그림 1. 폐루프 모델 `base_sim` (왼쪽부터 v9 제어기, 로봇·스테이지 플랜트, 센서)*
+
+## 바로 보기
+
+| 무엇 | 파일 |
+|---|---|
+| 원본 v9 시뮬레이션 동영상 (2배속 / 실제 시간) | [7_videos/base_live_view.mp4](7_videos/base_live_view.mp4), [7_videos/base_live_view_1x.mp4](7_videos/base_live_view_1x.mp4) |
+| 개선 v10 시뮬레이션 동영상 | [7_videos/improved_live_view.mp4](7_videos/improved_live_view.mp4) |
+| v10 알고리즘 발표자료 (PPT / PDF) | [8_slides/v10_Algorithm_MathType.pptx](8_slides/v10_Algorithm_MathType.pptx), [8_slides/v10_Algorithm_MathType.pdf](8_slides/v10_Algorithm_MathType.pdf) |
+| 실험·시뮬레이션 동기 영상 (로컬 전용, 저장소 제외) | `7_videos/sim_vs_exp_sync.mp4` |
 
 ## 목차
 
@@ -54,25 +63,27 @@
 |---|---|
 | v9 알고리즘(수식·게인·상태기계) | 변경 없음. 원본 서브시스템 9 개를 그대로 복사 |
 | 변경한 것 | ROS 입출력 블록만 시뮬레이션 신호로 교체, 연속 Clock → Digital Clock, Transport Delay → 이산 Delay (계산 결과 동일 확인) |
-| 원본 보관 | `ins2v9_original/` (원 저장소를 그대로 clone, 수정 금지) |
+| 원본 보관 | `1_original/` (원 저장소를 그대로 clone, 수정 금지) |
 | 모델 생성 | `build_base.m` 이 모든 블록·선·주석 생성 (손으로 그리지 않음) |
 | 개선판 | 원본 제어기에 개선 2 개만 덧씌움 (`improved_patch.m` 코드 한 줄, PID3 게인 2 개). 그 외 계산 동일 |
-| 배치 | `tools/tidy_all.m` (상자마다: 같은 층 태그를 선으로, 이웃한 포트 묶음마다 선택기 하나, 열 배치, 직선), `compact_logging.m` (Logging: 선택기 5 개). 정리 전후 222 채널 로그가 완전히 같음 (차 0) |
+| 배치 | `5_tools/tidy_all.m` (상자마다: 같은 층 태그를 선으로, 이웃한 포트 묶음마다 선택기 하나, 열 배치, 직선), `compact_logging.m` (Logging: 선택기 5 개). 정리 전후 222 채널 로그가 완전히 같음 (차 0) |
 
 ### 1.3 폴더 구성
 
 | 폴더 | 의미 | 주요 파일 |
 |---|---|---|
 | `7_simulation/` | 원본 v9 검증과 개선판 시뮬레이션 (이 문서) | `README_KO.md`, `README.md` |
-| `7_simulation/ins2v9_original/` | 원 저장소 원본 (commit d57978b). 빌더가 읽기만 함. 저장소에는 넣지 않고 링크로 받음 | `Tracked_UGV_ZeroKey_INS2v9_20261207.slx` 외 |
-| `7_simulation/baseline/` | 원본 제어기 (v9) + 동역학 폐루프 | `build_base.m`, `sim_setup.m`, `base_compare.m`, `sim_metrics.m`, `sim_runlog.m`, `sim_plot.m`, `sim_animate.m`, `sim_record.m` |
-| `7_simulation/improved/` | 개선 제어기 (v10) + 같은 동역학 폐루프, 원본과 성능 비교 | `build_improved.m`, `improved_patch.m`, `improved_setup.m`, `improved_compare.m` |
-| `7_simulation/tools/` | 배치·점검·그림 도구 | `tidy_all.m`, `layout_flow.m`, `rename_ids.m`, `check_cross.m`, `export_diagram.m` 외 |
-| `7_simulation/algorithms/` | v10 상자별 수식과 의사코드 | `make_cards.py` -> `cards/<상자>.png` (각 상자 안에 표시), `ppt/v10_Algorithm_MathType.pptx` / `.pdf` |
-| `7_simulation/4_CAD/` | 동영상용 로봇 STL | `AVT-3C.stl` |
+| `7_simulation/1_original/` | 원 저장소 원본 (commit d57978b). 빌더가 읽기만 함. 저장소에는 넣지 않고 링크로 받음 | `Tracked_UGV_ZeroKey_INS2v9_20261207.slx` 외 |
+| `7_simulation/2_baseline/` | 원본 제어기 (v9) + 동역학 폐루프 | `build_base.m`, `sim_setup.m`, `base_compare.m`, `sim_metrics.m`, `sim_runlog.m`, `sim_plot.m`, `sim_animate.m`, `sim_record.m` |
+| `7_simulation/3_improved/` | 개선 제어기 (v10) + 같은 동역학 폐루프, 원본과 성능 비교 | `build_improved.m`, `improved_patch.m`, `improved_setup.m`, `improved_compare.m` |
+| `7_simulation/5_tools/` | 배치·점검·그림 도구 | `tidy_all.m`, `layout_flow.m`, `rename_ids.m`, `check_cross.m`, `export_diagram.m` 외 |
+| `7_simulation/4_algorithms/` | v10 상자별 수식과 의사코드 | `make_cards.py` -> `1_cards/<상자>.png` (각 상자 안에 표시) |
+| `7_simulation/6_cad/` | 동영상용 로봇 STL | `AVT-3C.stl` |
+| `7_simulation/7_videos/` | 동영상 모음 | `base_live_view.mp4`, `base_live_view_1x.mp4`, `improved_live_view.mp4` |
+| `7_simulation/8_slides/` | 발표자료 | `v10_Algorithm_MathType.pptx` / `.pdf` |
 | `8_experiment/` | 실험용 코드 (동역학 없음, ROS 2 실기). 기존 실험 폴더를 그대로 대체 | `field_test.slx`, `setup_run.m`, `plot_results.m`, `README_KO.md` |
 
-- 각 폴더의 `img/` 그림, `logs/` 결과 (.mat), `video/` 동영상
+- 각 폴더의 `1_img/` 그림, `2_logs/` 결과 (.mat). 동영상은 `7_videos/`, 발표자료는 `8_slides/`
 
 ## 2. 5_XY 대비 차이점
 
@@ -124,11 +135,11 @@
 | 서브시스템 내부 | — | 손 배치 | 열 배치: 같은 층 Goto/From 은 선으로, 이웃한 포트 묶음마다 Bus Selector 하나, 태그는 되먹임과 3 열을 넘는 선에만 |
 | 블록 위를 지나는 선 (`check_cross`) | — | — | 모든 모델 0 (개선 모델의 Goto/From: Speed_Loop·Guards·Line_Tracking·ROS_IO 0) |
 
-![정리한 v9 제어기](baseline/img/base_sim__Controller.png)
+![정리한 v9 제어기](2_baseline/1_img/base_sim__Controller.png)
 
 *그림 2. Controller 내부 (원본 9 서브시스템, 계산 변경 없음)*
 
-![정리한 Line_Tracking](improved/img/improved_sim__Controller__Line_Tracking.png)
+![정리한 Line_Tracking](3_improved/1_img/improved_sim__Controller__Line_Tracking.png)
 
 *그림 2a. 서브시스템 내부 예 (Line_Tracking). 모든 선이 수평 또는 수직*
 
@@ -168,7 +179,7 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 
 ## 4. 기준 실행 결과
 
-![기준 실행](baseline/img/base_result.png)
+![기준 실행](2_baseline/1_img/base_result.png)
 
 *그림 3. 기준 실행. 경로, heading, 모드, 수직 오차(중심·펜, 실제·추정), 스테이지*
 
@@ -182,9 +193,9 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 | Line2 펜 RMS, 실제 | 2.22 mm (최대 6.2) | 측정 안 됨 | 추정값의 약 4.7 배 |
 
 - 정리 전·후 모델의 결과가 같음을 확인 (계산 보존)
-- 동영상: [video/base_live_view.mp4](baseline/video/base_live_view.mp4) (34.1 s, STL 3D 화면 + 오차 그래프)
+- 동영상: [7_videos/base_live_view.mp4](7_videos/base_live_view.mp4) (34.1 s, STL 3D 화면 + 오차 그래프)
 
-![동영상 장면](baseline/img/base_live_frame.png)
+![동영상 장면](2_baseline/1_img/base_live_frame.png)
 
 *그림 4. 동영상 장면 (Line2 진행 중)*
 
@@ -262,7 +273,7 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 
 ### 5.6 요 각속도 루프 게인 시험 (시뮬레이션)
 
-![PID3 게인 비교](baseline/img/pid3_compare.png)
+![PID3 게인 비교](2_baseline/1_img/pid3_compare.png)
 
 *그림 5. Line WP1 → WP2 에서 PID3 게인 비교 (회색 기준, 남색 P 6 · I 3)*
 
@@ -362,7 +373,7 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 
 ### 9.2 원본 대 개선 성능 (같은 동역학 모델)
 
-![원본 대 개선](improved/img/v10_vs_v9.png)
+![원본 대 개선](3_improved/1_img/v10_vs_v9.png)
 
 *그림 6. 원본 v9 (회색) 대 개선 v10 (남색), ZK 톱니 잡음 포함. 위: Line2 중심 횡오차, 가운데: 펜 실제 횡오차, 아래: 출발 heading*
 
@@ -374,7 +385,7 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 | 원본 v9, ZK 잡음 0 | 2.62 s | −92.0° | 4.0 | −5.1 | 0.76 / 2.55 | 7.7 / 14.4 |
 | 개선 v10, ZK 잡음 0 | 1.00 s | −87.7° | 4.6 | +5.3 | 0.77 / 8.17 | 3.4 / 5.7 |
 
-- 단위 mm (시간·각도 제외). `improved_compare.m`, `improved/logs/compare10.mat`
+- 단위 mm (시간·각도 제외). `improved_compare.m`, `3_improved/2_logs/compare10.mat`
 - 판정
     - 첫 회전: 출발 heading −87.7° 가 새 목표 −87.5° 와 2° 이내라 회전 없이 바로 직선으로 진입 (원본은 펄스 5 회로 −92° 까지 돈 뒤 직선에서 다시 4° 되돌림)
     - Line2 중심: RMS 40 % 감소, 최대 49 % 감소. 진동 (원본 −13 mm 골) 이 사라짐
@@ -383,9 +394,9 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
     - WP1 전환 횡오차: 크기 5 mm 로 같고 부호만 바뀜. Start → WP1 0.25 m 가 짧은 것이 원인이며 (8 장 8 번) 경로 설정으로 해결
 - 정리 전후, 빌드 전후 결과가 같음을 확인 (222 채널 최대 차 0)
 
-- 동영상: [improved/video/improved_live_view.mp4](improved/video/improved_live_view.mp4) (33.3 s 시뮬레이션, STL 3D 화면 + 오차 그래프, `sim_record([], f, 'improved_setup', 'improved_sim')`)
+- 동영상: [7_videos/improved_live_view.mp4](7_videos/improved_live_view.mp4) (33.3 s 시뮬레이션, STL 3D 화면 + 오차 그래프, `sim_record([], f, 'improved_setup', 'improved_sim')`)
 
-![개선판 동영상 장면](improved/img/v10_live_frame.png)
+![개선판 동영상 장면](3_improved/1_img/v10_live_frame.png)
 
 *그림 7. 개선 v10 동영상 장면 (t = 23.9 s, Line2 펜 내림)*
 
@@ -393,7 +404,7 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 
 ### 10.1 구성
 
-- 원본 실험 폴더 (`ins2v9_original`) 의 .m 19 개를 그대로 복사하고, 아래만 바꿈
+- 원본 실험 폴더 (`1_original`) 의 .m 19 개를 그대로 복사하고, 아래만 바꿈
 
 | 파일 | 바뀐 것 |
 |---|---|
@@ -442,20 +453,20 @@ v9 의 펄스 회전은 정지마찰 근처에서 동작하므로 5_XY 플랜트
 
 ## 11. 실행
 
-MATLAB 에서 `baseline` 폴더로 이동 후:
+MATLAB 에서 `2_baseline` 폴더로 이동 후:
 
 ```matlab
 build_base            % 모델 생성 + 선·태그 점검 + 그림
 sim_setup; out = sim('base_sim'); sim_metrics(out, true); sim_plot(out)
-T = base_compare();          % 12 경우, logs/compare.mat
-sim_record             % video/base_live_view.mp4
+T = base_compare();          % 12 경우, 2_logs/compare.mat
+sim_record             % ../7_videos/base_live_view.mp4
 ```
 
-개선판 (`improved`):
+개선판 (`3_improved`):
 
 ```matlab
 build_improved           % improved_sim.slx
-T = improved_compare();         % v9 · I1 · v10 × ZK 잡음 1/0, img/v10_vs_v9.png
+T = improved_compare();         % v9 · I1 · v10 × ZK 잡음 1/0, 1_img/v10_vs_v9.png
 ```
 
 실험 (`8_experiment`): [8_experiment/README_KO.md](../8_experiment/README_KO.md)

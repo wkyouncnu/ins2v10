@@ -3,7 +3,7 @@
 - 작성: 충남대학교 자율운항시스템공학과 윤원근 교수
 - English: [README.md](README.md)
 
-![원본 대 개선](7_simulation/improved/img/v10_vs_v9.png)
+![원본 대 개선](7_simulation/3_improved/1_img/v10_vs_v9.png)
 
 *그림 1. 같은 동역학 모델에서 원본 v9 (회색) 대 개선 v10 (남색)*
 
@@ -11,9 +11,9 @@
 
 | 폴더 | 의미 | 문서 |
 |---|---|---|
-| `7_simulation/baseline/` | 원본 v9 제어기를 수정 없이 AVT-3C 동역학·Zaber 스테이지·센서 모델에 연결한 폐루프 시뮬레이션. 실험 증상 원인 분석 | [7_simulation/README_KO.md](7_simulation/README_KO.md) |
-| `7_simulation/improved/` | 개선 v10 제어기 + 같은 동역학. 원본과 성능 비교 | 같은 문서 9 장 |
-| `7_simulation/tools/` | 모델 점검·그림 도구 | — |
+| `7_simulation/2_baseline/` | 원본 v9 제어기를 수정 없이 AVT-3C 동역학·Zaber 스테이지·센서 모델에 연결한 폐루프 시뮬레이션. 실험 증상 원인 분석 | [7_simulation/README_KO.md](7_simulation/README_KO.md) |
+| `7_simulation/3_improved/` | 개선 v10 제어기 + 같은 동역학. 원본과 성능 비교 | 같은 문서 9 장 |
+| `7_simulation/5_tools/` | 모델 점검·그림 도구 | — |
 | `8_experiment/` | 동역학 없는 실험용 v10 (ROS 2 실기). 기존 실험 폴더를 그대로 대체 | [8_experiment/README_KO.md](8_experiment/README_KO.md) |
 
 ## 개선 요약
@@ -31,9 +31,9 @@
 원본 v9 는 이 저장소에 넣지 않음. 모델 생성 스크립트가 읽으므로 아래 위치에 clone.
 
 ```bash
-git clone https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink 7_simulation/ins2v9_original
-cd 7_simulation/ins2v9_original && git checkout d57978b
+git clone https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink 7_simulation/1_original
+cd 7_simulation/1_original && git checkout d57978b
 ```
 
-- 동영상 다시 만들기 (`sim_record`) 에는 로봇 STL (`7_simulation/4_CAD/AVT-3C.stl`) 이 필요하며 저장소에는 없음
+- 동영상 다시 만들기 (`sim_record`) 에는 로봇 STL (`7_simulation/6_cad/AVT-3C.stl`) 이 필요하며 저장소에는 없음
 - 필요 환경: MATLAB R2024b, Simulink, Stateflow, ROS Toolbox

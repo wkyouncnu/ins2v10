@@ -39,7 +39,7 @@
 
 ```matlab
 cd('<...>\MC_Handover\8_experiment')
-p = strsplit(path, pathsep); p = p(contains(p, {'zk_only_ins2v', 'ins2v9_original'})); if ~isempty(p), rmpath(p{:}); end
+p = strsplit(path, pathsep); p = p(contains(p, {'zk_only_ins2v', '1_original'})); if ~isempty(p), rmpath(p{:}); end
 clear setup_run params_internal xy_pen_step
 which setup_run                  % must be ...\8_experiment\setup_run.m
 setenv('ROS_DOMAIN_ID', '63')    % without it no ROS data arrives
@@ -132,7 +132,7 @@ Result of `check_replace` (original model vs `field_test`): all 24 items match.
 | `improved_patch.m`, `build_field_test.m` | Model generation (with I2) | added |
 | `check_replace.m` | Replacement check (chapter 6) | added |
 
-- Rebuild the model: `build_field_test` (needs the original in `../7_simulation/ins2v9_original/`)
+- Rebuild the model: `build_field_test` (needs the original in `../7_simulation/1_original/`)
 
 ## 8. Troubleshooting
 

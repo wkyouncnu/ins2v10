@@ -3,12 +3,21 @@
 - Author: Prof. 윤원근, Dept. of Autonomous Vehicle Systems Engineering, Chungnam National University
 - Verification target: <https://github.com/ThaiHoaBKDN/mc-robot-ins2v9-simulink> (commit d57978b, `Tracked_UGV_ZeroKey_INS2v9_20261207.slx`)
 - Reference for comparison: AVT3C-XY-Stage-Pen (`MC_Handover/5_XY스테이지`)
-- Improved version: v10 (simulation `improved/`, experiment `../8_experiment/`)
+- Improved version: v10 (simulation `3_improved/`, experiment `../8_experiment/`)
 - 한국어: [README_KO.md](README_KO.md)
 
-![Closed-loop model](baseline/img/base_sim.png)
+![Closed-loop model](2_baseline/1_img/base_sim.png)
 
 *Figure 1. Closed-loop model `base_sim` (left to right: v9 controller, robot and stage plant, sensors)*
+
+## Quick access
+
+| What | File |
+|---|---|
+| Original v9 simulation video (2x / real time) | [7_videos/base_live_view.mp4](7_videos/base_live_view.mp4), [7_videos/base_live_view_1x.mp4](7_videos/base_live_view_1x.mp4) |
+| Improved v10 simulation video | [7_videos/improved_live_view.mp4](7_videos/improved_live_view.mp4) |
+| v10 algorithm slides (PPT / PDF) | [8_slides/v10_Algorithm_MathType.pptx](8_slides/v10_Algorithm_MathType.pptx), [8_slides/v10_Algorithm_MathType.pdf](8_slides/v10_Algorithm_MathType.pdf) |
+| Experiment-simulation sync video (local only, not in the repository) | `7_videos/sim_vs_exp_sync.mp4` |
 
 ## Contents
 
@@ -54,25 +63,27 @@
 |---|---|
 | v9 algorithm (equations, gains, state machine) | No change. 9 original subsystems copied as is |
 | Changes made | Only ROS I/O blocks replaced with simulation signals, continuous Clock → Digital Clock, Transport Delay → discrete Delay (identical results confirmed) |
-| Original archive | `ins2v9_original/` (original repository cloned as is, no modification) |
+| Original archive | `1_original/` (original repository cloned as is, no modification) |
 | Model generation | `build_base.m` generates all blocks, lines, annotations (no hand drawing) |
 | Improved version | Only 2 improvements overlaid on the original controller (one line in `improved_patch.m`, 2 PID3 gains). All other computation identical |
-| Layout | `tools/tidy_all.m` (per box: local tags back to lines, one selector per run of ports, column layout, straight lines), `compact_logging.m` (Logging: 5 selectors). 222-channel logs identical before and after (difference 0) |
+| Layout | `5_tools/tidy_all.m` (per box: local tags back to lines, one selector per run of ports, column layout, straight lines), `compact_logging.m` (Logging: 5 selectors). 222-channel logs identical before and after (difference 0) |
 
 ### 1.3 Folder Structure
 
 | Folder | Meaning | Main files |
 |---|---|---|
 | `7_simulation/` | Original v9 verification and improved-version simulation (this document) | `README_KO.md`, `README.md` |
-| `7_simulation/ins2v9_original/` | Original repository source (commit d57978b). Read-only for the builder. Not included in the repository; obtained via link | `Tracked_UGV_ZeroKey_INS2v9_20261207.slx` etc. |
-| `7_simulation/baseline/` | Original controller (v9) + dynamics closed loop | `build_base.m`, `sim_setup.m`, `base_compare.m`, `sim_metrics.m`, `sim_runlog.m`, `sim_plot.m`, `sim_animate.m`, `sim_record.m` |
-| `7_simulation/improved/` | Improved controller (v10) + same dynamics closed loop, performance comparison with original | `build_improved.m`, `improved_patch.m`, `improved_setup.m`, `improved_compare.m` |
-| `7_simulation/tools/` | Layout, check and figure tools | `tidy_all.m`, `layout_flow.m`, `rename_ids.m`, `check_cross.m`, `export_diagram.m` etc. |
-| `7_simulation/algorithms/` | Equations and pseudocode of every v10 box | `make_cards.py` -> `cards/<box>.png` (shown in each box), `ppt/v10_Algorithm_MathType.pptx` / `.pdf` |
-| `7_simulation/4_CAD/` | Robot STL for video | `AVT-3C.stl` |
+| `7_simulation/1_original/` | Original repository source (commit d57978b). Read-only for the builder. Not included in the repository; obtained via link | `Tracked_UGV_ZeroKey_INS2v9_20261207.slx` etc. |
+| `7_simulation/2_baseline/` | Original controller (v9) + dynamics closed loop | `build_base.m`, `sim_setup.m`, `base_compare.m`, `sim_metrics.m`, `sim_runlog.m`, `sim_plot.m`, `sim_animate.m`, `sim_record.m` |
+| `7_simulation/3_improved/` | Improved controller (v10) + same dynamics closed loop, performance comparison with original | `build_improved.m`, `improved_patch.m`, `improved_setup.m`, `improved_compare.m` |
+| `7_simulation/5_tools/` | Layout, check and figure tools | `tidy_all.m`, `layout_flow.m`, `rename_ids.m`, `check_cross.m`, `export_diagram.m` etc. |
+| `7_simulation/4_algorithms/` | Equations and pseudocode of every v10 box | `make_cards.py` -> `1_cards/<box>.png` (shown in each box) |
+| `7_simulation/6_cad/` | Robot STL for video | `AVT-3C.stl` |
+| `7_simulation/7_videos/` | All videos | `base_live_view.mp4`, `base_live_view_1x.mp4`, `improved_live_view.mp4` |
+| `7_simulation/8_slides/` | Slides | `v10_Algorithm_MathType.pptx` / `.pdf` |
 | `8_experiment/` | Experiment code (no dynamics, ROS 2 hardware). Direct replacement of the existing experiment folder | `field_test.slx`, `setup_run.m`, `plot_results.m`, `README.md` |
 
-- Each folder: figures in `img/`, results (.mat) in `logs/`, videos in `video/`
+- Each folder: figures in `1_img/`, results (.mat) in `2_logs/`. Videos are in `7_videos/`, slides in `8_slides/`
 
 ## 2. Differences from 5_XY
 
@@ -124,11 +135,11 @@
 | Subsystem internals | — | Hand placement | Column layout: local Goto/From replaced by lines, one Bus Selector per run of adjacent ports, tags only for feedback and lines spanning more than 3 columns |
 | Lines over blocks (`check_cross`) | — | — | 0 in every model (Goto/From in the improved model: Speed_Loop, Guards, Line_Tracking, ROS_IO 0) |
 
-![Cleaned v9 controller](baseline/img/base_sim__Controller.png)
+![Cleaned v9 controller](2_baseline/1_img/base_sim__Controller.png)
 
 *Figure 2. Controller internals (9 original subsystems, no computation changes)*
 
-![Cleaned Line_Tracking](improved/img/improved_sim__Controller__Line_Tracking.png)
+![Cleaned Line_Tracking](3_improved/1_img/improved_sim__Controller__Line_Tracking.png)
 
 *Figure 2a. Example of subsystem internals (Line_Tracking). All lines horizontal or vertical*
 
@@ -168,7 +179,7 @@ v9 pulse turning operates near static friction, so the following additions to th
 
 ## 4. Baseline Run Results
 
-![Baseline run](baseline/img/base_result.png)
+![Baseline run](2_baseline/1_img/base_result.png)
 
 *Figure 3. Baseline run. Path, heading, mode, cross-track error (center and pen, actual and estimated), stage*
 
@@ -182,9 +193,9 @@ v9 pulse turning operates near static friction, so the following additions to th
 | Line2 pen RMS, actual | 2.22 mm (max 6.2) | Not measured | About 4.7 times the estimate |
 
 - Identical results confirmed for models before and after cleanup (computation preserved)
-- Video: [video/base_live_view.mp4](baseline/video/base_live_view.mp4) (34.1 s, STL 3D view + error plots)
+- Video: [7_videos/base_live_view.mp4](7_videos/base_live_view.mp4) (34.1 s, STL 3D view + error plots)
 
-![Video frame](baseline/img/base_live_frame.png)
+![Video frame](2_baseline/1_img/base_live_frame.png)
 
 *Figure 4. Video frame (during Line2)*
 
@@ -262,7 +273,7 @@ v9 pulse turning operates near static friction, so the following additions to th
 
 ### 5.6 Yaw-Rate Loop Gain Test (Simulation)
 
-![PID3 gain comparison](baseline/img/pid3_compare.png)
+![PID3 gain comparison](2_baseline/1_img/pid3_compare.png)
 
 *Figure 5. PID3 gain comparison on Line WP1 → WP2 (gray baseline, navy P 6 · I 3)*
 
@@ -362,7 +373,7 @@ Ordered by evidence confirmed in experimental plots, raw logs, and simulation. P
 
 ### 9.2 Original vs Improved Performance (Same Dynamics Model)
 
-![Original vs improved](improved/img/v10_vs_v9.png)
+![Original vs improved](3_improved/1_img/v10_vs_v9.png)
 
 *Figure 6. Original v9 (gray) vs improved v10 (navy), with ZK sawtooth noise. Top: Line2 center cross-track error, middle: actual pen cross-track error, bottom: start heading*
 
@@ -374,7 +385,7 @@ Ordered by evidence confirmed in experimental plots, raw logs, and simulation. P
 | Original v9, ZK noise 0 | 2.62 s | −92.0° | 4.0 | −5.1 | 0.76 / 2.55 | 7.7 / 14.4 |
 | Improved v10, ZK noise 0 | 1.00 s | −87.7° | 4.6 | +5.3 | 0.77 / 8.17 | 3.4 / 5.7 |
 
-- Units mm (except time and angle). `improved_compare.m`, `improved/logs/compare10.mat`
+- Units mm (except time and angle). `improved_compare.m`, `3_improved/2_logs/compare10.mat`
 - Assessment
     - First turn: start heading −87.7° within 2° of the new target −87.5°, so direct line entry without turning (original: 5 pulses turning to −92°, then 4° turned back on the line)
     - Line2 center: RMS reduced 40 %, max reduced 49 %. Oscillation (original −13 mm trough) eliminated
@@ -383,9 +394,9 @@ Ordered by evidence confirmed in experimental plots, raw logs, and simulation. P
     - WP1 switching cross-track error: same magnitude 5 mm, sign reversed only. Caused by the short 0.25 m Start → WP1 (Section 8, item 8); resolved by path settings
 - Identical results confirmed before and after cleanup and before and after build (222 channels, max difference 0)
 
-- Video: [improved/video/improved_live_view.mp4](improved/video/improved_live_view.mp4) (33.3 s simulation, STL 3D view + error plots, `sim_record([], f, 'improved_setup', 'improved_sim')`)
+- Video: [7_videos/improved_live_view.mp4](7_videos/improved_live_view.mp4) (33.3 s simulation, STL 3D view + error plots, `sim_record([], f, 'improved_setup', 'improved_sim')`)
 
-![Improved video frame](improved/img/v10_live_frame.png)
+![Improved video frame](3_improved/1_img/v10_live_frame.png)
 
 *Figure 7. Improved v10 video frame (t = 23.9 s, Line2 pen down)*
 
@@ -393,7 +404,7 @@ Ordered by evidence confirmed in experimental plots, raw logs, and simulation. P
 
 ### 10.1 Structure
 
-- 19 .m files of the original experiment folder (`ins2v9_original`) copied as is, with only the following changes
+- 19 .m files of the original experiment folder (`1_original`) copied as is, with only the following changes
 
 | File | Change |
 |---|---|
@@ -442,20 +453,20 @@ Ordered by evidence confirmed in experimental plots, raw logs, and simulation. P
 
 ## 11. Running
 
-In MATLAB, change to the `baseline` folder, then:
+In MATLAB, change to the `2_baseline` folder, then:
 
 ```matlab
 build_base            % model generation + line/tag checks + figures
 sim_setup; out = sim('base_sim'); sim_metrics(out, true); sim_plot(out)
-T = base_compare();          % 12 cases, logs/compare.mat
-sim_record             % video/base_live_view.mp4
+T = base_compare();          % 12 cases, 2_logs/compare.mat
+sim_record             % ../7_videos/base_live_view.mp4
 ```
 
-Improved version (`improved`):
+Improved version (`3_improved`):
 
 ```matlab
 build_improved           % improved_sim.slx
-T = improved_compare();         % v9 · I1 · v10 × ZK noise 1/0, img/v10_vs_v9.png
+T = improved_compare();         % v9 · I1 · v10 × ZK noise 1/0, 1_img/v10_vs_v9.png
 ```
 
 Experiment (`8_experiment`): [8_experiment/README.md](../8_experiment/README.md)

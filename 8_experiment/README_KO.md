@@ -39,7 +39,7 @@
 
 ```matlab
 cd('<...>\MC_Handover\8_experiment')
-p = strsplit(path, pathsep); p = p(contains(p, {'zk_only_ins2v', 'ins2v9_original'})); if ~isempty(p), rmpath(p{:}); end
+p = strsplit(path, pathsep); p = p(contains(p, {'zk_only_ins2v', '1_original'})); if ~isempty(p), rmpath(p{:}); end
 clear setup_run params_internal xy_pen_step
 which setup_run                  % ...\8_experiment\setup_run.m 이어야 함
 setenv('ROS_DOMAIN_ID', '63')    % 빠뜨리면 ROS 데이터가 들어오지 않음
@@ -132,7 +132,7 @@ open_system('field_test')
 | `improved_patch.m`, `build_field_test.m` | 모델 생성 (I2 포함) | 추가 |
 | `check_replace.m` | 대체 점검 (6 장) | 추가 |
 
-- 모델 다시 만들기: `build_field_test` (원본 `../7_simulation/ins2v9_original/` 필요)
+- 모델 다시 만들기: `build_field_test` (원본 `../7_simulation/1_original/` 필요)
 
 ## 8. 문제 해결
 

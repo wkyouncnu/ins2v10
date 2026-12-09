@@ -1,14 +1,14 @@
 function build_field_test()
 %BUILD_FIELD_TEST  Builds the experiment model field_test.slx from the original v9 experiment model
-%   1) copy the original (7_simulation/ins2v9_original, left untouched) and rename ids (rename_ids)
+%   1) copy the original (7_simulation/1_original, left untouched) and rename ids (rename_ids)
 %   2) I2: crab_ff in the turn target (improved_patch); I1 (PID3 P 6, I 3) lives in params_internal.m
 %   3) readable layout and equation cards (tidy_all)
 %   4) callbacks: path guard + setup_run, rosbag on start/stop
 %   Topics, messages, rates and domain are those of the original.
 here = fileparts(mfilename('fullpath'));
 v9   = fullfile(fileparts(here), '7_simulation');
-orig = fullfile(v9, 'ins2v9_original', 'Tracked_UGV_ZeroKey_INS2v9_20261207.slx');
-tools = [fullfile(v9, 'baseline') pathsep fullfile(v9, 'tools')];   % tidy_all, check_cross
+orig = fullfile(v9, '1_original', 'Tracked_UGV_ZeroKey_INS2v9_20261207.slx');
+tools = [fullfile(v9, '2_baseline') pathsep fullfile(v9, '5_tools')];   % tidy_all, check_cross
 addpath(tools);  cleaner = onCleanup(@() rmpath(tools));
 m = 'field_test';
 bdclose('all');

@@ -7,8 +7,8 @@
 !/8_experiment/
 
 # 원본 (링크로 받음) · CAD · 작업 원장 / original (clone from its repo), CAD, work ledger
-/7_simulation/ins2v9_original/
-/7_simulation/4_CAD/
+/7_simulation/1_original/
+/7_simulation/6_cad/
 /7_simulation/TASKS.md
 
 # MATLAB 생성물 / MATLAB build output
@@ -18,14 +18,15 @@ slprj/
 *.asv
 *.mat
 logs/
+2_logs/
 
 # draft notes, equation caches and QA renders
-/7_simulation/algorithms/ALGORITHMS_draft.md
-/7_simulation/algorithms/ppt/eq/
-/7_simulation/algorithms/ppt/eq_mt/
-/7_simulation/algorithms/ppt/_qa/
-/7_simulation/algorithms/ppt/_qa_eq/
-/7_simulation/algorithms/ppt/*_latex.pptx
+/7_simulation/4_algorithms/ALGORITHMS_draft.md
+/7_simulation/4_algorithms/2_ppt/eq/
+/7_simulation/4_algorithms/2_ppt/eq_mt/
+/7_simulation/4_algorithms/2_ppt/_qa/
+/7_simulation/4_algorithms/2_ppt/_qa_eq/
+/7_simulation/4_algorithms/2_ppt/*_latex.pptx
 
 # experiment video (original, not published)
 KakaoTalk_*.mp4
